@@ -1,0 +1,3570 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>澎湖 3D 漫遊世界 — Penghu Archipelago Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ocean-deep: #0b3b5b;
+      --ocean-mid: #0e7490;
+      --ocean-bright: #14b8a6;
+      --coral-warm: #e86f51;
+      --sand-gold: #f5d69b;
+      --glass-bg: rgba(10, 26, 40, 0.68);
+      --glass-bg-strong: rgba(8, 22, 35, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-highlight: rgba(255, 255, 255, 0.08);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+      --accent: #38bdf8;
+      --accent-warm: #fbbf24;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --shadow-soft: 0 12px 34px rgba(0, 12, 24, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #082032;
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Loading / Welcome Splash */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #125b78 0%, #092b42 58%, #041522 100%);
+      transition: opacity 0.7s ease, visibility 0.7s ease;
+      padding: 24px;
+      text-align: center;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .splash-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #7dd3fc;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      margin-bottom: 16px;
+    }
+    .splash-title {
+      font-family: 'Noto Serif TC', serif;
+      font-size: clamp(32px, 5vw, 54px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      background: linear-gradient(135deg, #ffffff 10%, #bae6fd 52%, #fde68a 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+      text-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+    }
+    .splash-sub {
+      max-width: 560px;
+      color: #cbd5e1;
+      font-size: 15px;
+      line-height: 1.7;
+      margin-bottom: 28px;
+    }
+    .splash-features {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      max-width: 620px;
+      margin-bottom: 30px;
+    }
+    .splash-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+    #start-btn {
+      padding: 14px 36px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #14b8a6 100%);
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(14, 165, 233, 0.42);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    #start-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 16px 36px rgba(20, 184, 166, 0.5);
+    }
+    #start-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .loading-status {
+      margin-top: 14px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    /* HUD Layer */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-soft);
+    }
+
+    /* Top Left: Zone & Stamp Passport */
+    #top-left {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 310px;
+    }
+    .brand-card {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(14, 165, 233, 0.35);
+    }
+    .brand-info h1 {
+      font-family: 'Noto Serif TC', serif;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1.25;
+    }
+    .zone-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: 12px;
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+    .zone-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #2dd4bf;
+      box-shadow: 0 0 8px #2dd4bf;
+    }
+
+    .passport-bar {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+    .passport-bar:hover {
+      background: rgba(16, 42, 66, 0.82);
+      transform: translateY(-1px);
+    }
+    .passport-text {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .passport-count {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.18);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* Top Right: Environment & Action Controls */
+    #top-right {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    .control-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 14px;
+    }
+    .pill-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: #e2e8f0;
+      padding: 7px 11px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .pill-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    .pill-btn.active {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.85), rgba(20, 184, 166, 0.85));
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35);
+    }
+    .pill-btn.warm-active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.9), rgba(239, 68, 68, 0.85));
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+    }
+
+    /* Tide Widget */
+    .tide-widget {
+      padding: 10px 14px;
+      width: 242px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .tide-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .tide-badge.open {
+      background: rgba(45, 212, 191, 0.22);
+      color: #5eead4;
+      border: 1px solid rgba(45, 212, 191, 0.45);
+    }
+    .tide-badge.closed {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+    .tide-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #tide-slider {
+      flex: 1;
+      accent-color: #2dd4bf;
+      cursor: pointer;
+    }
+    .tide-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: #94a3b8;
+    }
+
+    /* Compass Bar Top Center */
+    #compass-wrap {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 18px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+    .compass-dir {
+      color: #38bdf8;
+      font-weight: 800;
+      min-width: 24px;
+      text-align: center;
+    }
+    .mode-chip {
+      color: #fde68a;
+      font-size: 12px;
+    }
+
+    /* Bottom Left: Controls Guide & Quick Teleport */
+    #bottom-left {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 340px;
+    }
+    .controls-hint {
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.65;
+    }
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      margin: 0 2px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Bottom Center: Proximity Prompt & Toast */
+    #bottom-center {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    #interact-prompt {
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: rgba(8, 28, 44, 0.86);
+      border: 1px solid rgba(45, 212, 191, 0.55);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 0 18px rgba(45, 212, 191, 0.22);
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #interact-prompt.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    #toast-msg {
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(15, 36, 56, 0.9);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fef3c7;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      text-align: center;
+      max-width: 460px;
+    }
+    #toast-msg.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Bottom Right: Interactive Minimap */
+    #minimap-card {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .minimap-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #bae6fd;
+      padding: 0 2px;
+    }
+    #minimap-canvas {
+      width: 186px;
+      height: 186px;
+      border-radius: 12px;
+      background: #0a3c59;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      cursor: pointer;
+      display: block;
+    }
+
+    /* Landmark Guide & Fast-Travel Drawer */
+    #guide-drawer {
+      position: fixed;
+      top: 16px;
+      bottom: 16px;
+      left: 16px;
+      width: min(360px, calc(100vw - 32px));
+      z-index: 40;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.52);
+      transform: translateX(-115%);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: auto;
+    }
+    #guide-drawer.open {
+      transform: translateX(0);
+    }
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .drawer-header h2 {
+      font-family: 'Noto Serif TC', serif;
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .close-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      cursor: pointer;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .close-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .landmark-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding-right: 4px;
+    }
+    .landmark-list::-webkit-scrollbar {
+      width: 5px;
+    }
+    .landmark-list::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 99px;
+    }
+    .landmark-item {
+      padding: 11px 12px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .landmark-item:hover {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.4);
+      transform: translateX(2px);
+    }
+    .landmark-item.visited {
+      border-color: rgba(45, 212, 191, 0.38);
+      background: rgba(20, 184, 166, 0.12);
+    }
+    .lm-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .lm-emoji {
+      font-size: 21px;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .lm-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .lm-sub {
+      font-size: 11.5px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .lm-go {
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      font-size: 11.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* Postcard Modal */
+    #postcard-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(3, 12, 22, 0.56);
+      backdrop-filter: blur(6px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      padding: 20px;
+    }
+    #postcard-modal.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .postcard-box {
+      width: min(470px, 100%);
+      background: linear-gradient(160deg, rgba(12, 34, 54, 0.96), rgba(7, 21, 34, 0.98));
+      border: 1px solid rgba(125, 211, 252, 0.32);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      transform: scale(0.94);
+      transition: transform 0.25s ease;
+    }
+    #postcard-modal.open .postcard-box {
+      transform: scale(1);
+    }
+    .pc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .pc-tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.18);
+      border: 1px solid rgba(45, 212, 191, 0.42);
+      color: #5eead4;
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .pc-title {
+      font-family: 'Noto Serif TC', serif;
+      font-size: 24px;
+      font-weight: 900;
+      color: #ffffff;
+    }
+    .pc-en {
+      font-size: 12px;
+      color: #7dd3fc;
+      margin-top: 2px;
+      letter-spacing: 0.04em;
+    }
+    .pc-desc {
+      font-size: 14.5px;
+      line-height: 1.8;
+      color: #dbeafe;
+      margin-bottom: 16px;
+    }
+    .pc-tip {
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      color: #fde68a;
+      font-size: 13px;
+      line-height: 1.6;
+      margin-bottom: 18px;
+    }
+    .pc-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    .btn-primary {
+      padding: 9px 18px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #0ea5e9, #14b8a6);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    @media (max-width: 780px) {
+      #compass-wrap, .controls-hint { display: none; }
+      #minimap-canvas { width: 132px; height: 132px; }
+      .tide-widget { width: 196px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Welcome / Loading Overlay -->
+  <div id="loading-screen">
+    <div class="splash-badge">🏝️ 3D INTERACTIVE ARCHIPELAGO</div>
+    <h1 class="splash-title">澎湖 3D 漫遊世界</h1>
+    <p class="splash-sub">
+      踏上菊島陽光海岸！自由步行或騎上小綿羊機車，橫越澎湖跨海大橋、俯瞰雙心石滬、漫步二崁硓𥑮石古厝，在退潮時走過摩西分海，夜晚在西瀛虹橋下欣賞海上花火節。
+    </p>
+    <div class="splash-features">
+      <span class="splash-chip">🌉 澎湖跨海大橋</span>
+      <span class="splash-chip">💙 七美雙心石滬</span>
+      <span class="splash-chip">⛰️ 大菓葉玄武岩</span>
+      <span class="splash-chip">🏮 二崁古厝聚落</span>
+      <span class="splash-chip">🚨 漁翁島燈塔</span>
+      <span class="splash-chip">🌊 奎壁山摩西分海</span>
+      <span class="splash-chip">🌈 西瀛虹橋花火節</span>
+      <span class="splash-chip">🌀 中屯風力園區</span>
+    </div>
+    <button id="start-btn" disabled>正在生成澎湖群島...</button>
+    <div class="loading-status" id="loading-status">初始化 3D 地形、海水與玄武岩地景</div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="top-left">
+      <div class="glass-panel brand-card hud-interactive">
+        <div class="brand-icon">🏝️</div>
+        <div class="brand-info">
+          <h1>澎湖 3D 漫遊世界</h1>
+          <div class="zone-line">
+            <span class="zone-dot"></span>
+            <span id="current-zone">澎湖迎賓廣場</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-panel passport-bar hud-interactive" id="open-guide-btn" title="開啟澎湖景點導覽與快速傳送">
+        <div class="passport-text">
+          <span>🗺️</span>
+          <span>景點導覽與集章護照</span>
+        </div>
+        <span class="passport-count" id="stamp-count">0 / 8</span>
+      </div>
+    </div>
+
+    <div id="compass-wrap" class="glass-panel">
+      <span>方位</span>
+      <span class="compass-dir" id="compass-dir">北</span>
+      <span style="opacity:0.35">|</span>
+      <span class="mode-chip" id="mode-indicator">🚶 散步模式</span>
+    </div>
+
+    <div id="top-right">
+      <div class="glass-panel control-strip hud-interactive">
+        <button class="pill-btn active" data-time="noon">☀️ 晴朗正午</button>
+        <button class="pill-btn" data-time="sunset">🌅 黃金夕陽</button>
+        <button class="pill-btn" data-time="night">🌃 花火之夜</button>
+      </div>
+
+      <div class="glass-panel control-strip hud-interactive">
+        <button class="pill-btn" id="btn-scooter" title="切換步行 / 環島機車 (M)">🛵 騎機車</button>
+        <button class="pill-btn" id="btn-fireworks" title="施放澎湖海上花火 (F)">🎆 放煙火</button>
+        <button class="pill-btn" id="btn-view" title="切換第一/第三人稱視角 (V)">👁️ 視角</button>
+        <button class="pill-btn" id="btn-audio" title="開啟海浪與海風音效">🔇 音效</button>
+      </div>
+
+      <div class="glass-panel tide-widget hud-interactive">
+        <div class="tide-header">
+          <span>🌊 摩西分海潮汐</span>
+          <span class="tide-badge open" id="tide-status">退潮可通行</span>
+        </div>
+        <div class="tide-slider-row">
+          <input type="range" id="tide-slider" min="0" max="100" value="18" />
+        </div>
+        <div class="tide-labels">
+          <span>退潮（開路）</span>
+          <span>漲潮（淹沒）</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="bottom-left">
+      <div class="glass-panel controls-hint">
+        <div><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> / 方向鍵 移動 · <span class="kbd">滑鼠拖曳</span> 轉視角 · <span class="kbd">滾輪</span> 縮放</div>
+        <div><span class="kbd">Shift</span> 加速 · <span class="kbd">Space</span> 跳躍 · <span class="kbd">M</span> 機車 · <span class="kbd">E</span> 導覽 · <span class="kbd">F</span> 煙火</div>
+      </div>
+    </div>
+
+    <div id="bottom-center">
+      <div id="toast-msg"></div>
+      <div id="interact-prompt" class="hud-interactive">
+        <span class="kbd">E</span>
+        <span id="interact-label">探索景點</span>
+      </div>
+    </div>
+
+    <div id="minimap-card" class="glass-panel hud-interactive">
+      <div class="minimap-head">
+        <span>🧭 澎湖小地圖</span>
+        <span style="opacity:0.7;font-weight:500;">點擊傳送</span>
+      </div>
+      <canvas id="minimap-canvas" width="186" height="186"></canvas>
+    </div>
+  </div>
+
+  <!-- Landmark Guide Drawer -->
+  <aside id="guide-drawer">
+    <div class="drawer-header">
+      <h2>🏝️ 澎湖八大名勝導覽</h2>
+      <button class="close-btn" id="close-guide-btn">✕</button>
+    </div>
+    <p style="font-size:12.5px;color:#94a3b8;line-height:1.55;">
+      點擊任意景點即可快速傳送前往，走到景點附近並按 <b>E</b> 即可收集專屬澎湖明信片印章！
+    </p>
+    <div class="landmark-list" id="landmark-list"></div>
+  </aside>
+
+  <!-- Postcard Info Modal -->
+  <div id="postcard-modal">
+    <div class="postcard-box">
+      <div class="pc-top">
+        <div>
+          <div class="pc-tag" id="pc-tag">✨ 已收集印章</div>
+          <h2 class="pc-title" id="pc-title">澎湖跨海大橋</h2>
+          <div class="pc-en" id="pc-en">Penghu Great Bridge</div>
+        </div>
+        <button class="close-btn" id="close-postcard-btn">✕</button>
+      </div>
+      <p class="pc-desc" id="pc-desc"></p>
+      <div class="pc-tip" id="pc-tip"></div>
+      <div class="pc-actions">
+        <button class="btn-primary" id="pc-ok-btn">繼續漫遊菊島</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // =========================================================================
+    // 1. LANDMARK METADATA & WORLD DEFINITIONS
+    // =========================================================================
+    const LANDMARKS = [
+      {
+        id: 'bridge',
+        name: '澎湖跨海大橋',
+        en: 'Penghu Great Bridge',
+        emoji: '🌉',
+        pos: new THREE.Vector3(0, 5.2, -11),
+        spawn: new THREE.Vector3(0, 5.2, -2),
+        spawnYaw: 0,
+        radius: 16,
+        desc: '橫跨白沙與西嶼之間吼門水道的經典地標！潔白圓弧拱門搭配「澎湖跨海大橋」字樣，是每位旅人來到澎湖必拍的經典記憶。站在橋上能遠眺澎湖蔚藍海峽與旋轉的風力發電機。',
+        tip: '💡 小建議：按 M 騎上小綿羊機車，從南端一路吹著海風飆過跨海大橋直奔西嶼！'
+      },
+      {
+        id: 'twinhearts',
+        name: '七美雙心石滬',
+        en: 'Twin Hearts Stone Weir',
+        emoji: '💙',
+        pos: new THREE.Vector3(-21, 5.4, 60),
+        spawn: new THREE.Vector3(-20.5, 5.4, 62.6),
+        spawnYaw: Math.PI,
+        spawnPitch: 0.44,
+        radius: 15,
+        desc: '以玄武岩與珊瑚礁手工堆疊而成的傳統潮間帶捕魚陷阱，雙層愛心造型在清澈碧綠的海水中格外浪漫，展現澎湖先民順應潮汐與大海共生的智慧。',
+        tip: '💡 小建議：走到木棧觀景台最前端，向下俯瞰清澈海面裡游動的魚群與雙心玄武岩！'
+      },
+      {
+        id: 'basalt',
+        name: '大菓葉柱狀玄武岩',
+        en: 'Daguoye Columnar Basalt',
+        emoji: '⛰️',
+        pos: new THREE.Vector3(-19, 5.5, -77),
+        spawn: new THREE.Vector3(-13, 5.4, -71),
+        spawnYaw: 0.72,
+        radius: 15,
+        desc: '海底火山熔岩冷卻收縮形成的六角柱狀玄武岩節理，歷經海風侵蝕展現壯觀的幾何石壁奇景。雨後岩壁前方的低窪水漥會倒映出整片玄武岩柱，如夢似幻。',
+        tip: '💡 小建議：切換到「黃金夕陽」模式，暖橘色斜陽打在玄武岩節理上超壯觀！'
+      },
+      {
+        id: 'erkan',
+        name: '二崁古厝聚落',
+        en: 'Erkan Traditional Village',
+        emoji: '🏮',
+        pos: new THREE.Vector3(-26, 4.3, 35),
+        spawn: new THREE.Vector3(-16, 4.1, 35),
+        spawnYaw: Math.PI / 2,
+        radius: 16,
+        desc: '台灣保存最完整的傳統閩南式聚落之一，以在地特有的「硓𥑮石（珊瑚礁石灰岩）」搭配紅磚砌成山牆與燕尾古厝，巷弄間飄散著杏仁茶與仙人掌冰的香氣。',
+        tip: '💡 小建議：晚上時古厝紅燈籠會點亮，走進巷弄裡非常有古早味！'
+      },
+      {
+        id: 'lighthouse',
+        name: '漁翁島燈塔（西嶼燈塔）',
+        en: 'Yuwengdao Lighthouse',
+        emoji: '🚨',
+        pos: new THREE.Vector3(-45, 10.6, -103),
+        spawn: new THREE.Vector3(-36, 9.6, -94),
+        spawnYaw: 0.75,
+        radius: 16,
+        desc: '佇立於西嶼西南崖頂的雪白圓塔，始建於清乾隆年間，為台灣最古老的燈塔之一。純白洋樓、黑頂燈室與海崖草坡相映成趣，夜晚金色光束緩緩掃過台灣海峽。',
+        tip: '💡 小建議：切到「花火之夜」，欣賞燈塔旋轉光束劃破海面的療癒畫面！'
+      },
+      {
+        id: 'moses',
+        name: '奎壁山摩西分海',
+        en: 'Moses Parts the Sea (Kuibishan)',
+        emoji: '🌊',
+        pos: new THREE.Vector3(67, 0.5, 46),
+        spawn: new THREE.Vector3(46, 2.2, 45),
+        spawnYaw: -Math.PI / 2,
+        radius: 22,
+        desc: '每逢退潮時，奎壁山東側海岸與赤嶼之間的海水會向左右兩側緩緩退開，露出一條約三百公尺長的玄武岩礫石 S 型海道，宛如摩西分海般的自然奇蹟！',
+        tip: '💡 小建議：拖動右上角「摩西分海潮汐」滑桿，親眼見證海水退開並走上赤嶼！'
+      },
+      {
+        id: 'rainbow',
+        name: '觀音亭・西瀛虹橋',
+        en: 'Xiying Rainbow Bridge',
+        emoji: '🌈',
+        pos: new THREE.Vector3(50, 5.8, 16),
+        spawn: new THREE.Vector3(36, 3.6, 16),
+        spawnYaw: -Math.PI / 2,
+        spawnPitch: 0.08,
+        radius: 20,
+        desc: '馬公觀音亭海濱最具代表性的七彩鋼拱人行橋，白天勾勒出俐落弧線，入夜後點亮七彩霓虹光影，更是每年「澎湖國際海上花火節」最璀璨的舞台背景！',
+        tip: '💡 小建議：切換「花火之夜」並按 F 施放海上煙火，感受澎湖花火節的震撼！'
+      },
+      {
+        id: 'windmills',
+        name: '中屯風力發電園區',
+        en: 'Zhongtun Wind Turbines',
+        emoji: '🌀',
+        pos: new THREE.Vector3(28, 6.6, -82),
+        spawn: new THREE.Vector3(17, 5.8, -74),
+        spawnYaw: -0.75,
+        radius: 17,
+        desc: '澎湖東北季風強勁，造就了白沙中屯潔白壯麗的風車地景。高聳的風力發電機迎著海風緩緩轉動，草坡上點綴著澎湖縣花「天人菊」與仙人掌，視野開闊無比。',
+        tip: '💡 小建議：從風車山丘回望南方，可以把跨海大橋與整座澎湖本島一覽無遺！'
+      }
+    ];
+
+    const visitedLandmarks = new Set();
+
+    // =========================================================================
+    // 2. PROCEDURAL CANVAS TEXTURES (NO EXTERNAL IMAGES NEEDED)
+    // =========================================================================
+    function createCanvasTexture(width, height, drawFn, repeatX = 1, repeatY = 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      drawFn(ctx, width, height);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Coral-stone wall texture (硓𥑮石)
+    const coralStoneTex = createCanvasTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#c8beae';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 65; i++) {
+        const x = (i * 47) % w;
+        const y = Math.floor(i / 6) * 26 + ((i * 13) % 9);
+        const rw = 26 + (i * 17) % 24;
+        const rh = 16 + (i * 11) % 12;
+        const tone = 175 + ((i * 29) % 45);
+        ctx.fillStyle = `rgb(${tone}, ${tone - 8}, ${tone - 22})`;
+        ctx.beginPath();
+        ctx.roundRect(x - 10, y - 6, rw, rh, 6);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(92,80,66,0.38)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Coral pores
+        ctx.fillStyle = 'rgba(72,62,50,0.22)';
+        for (let p = 0; p < 5; p++) {
+          ctx.fillRect(x + ((p * 9 + i) % (rw - 6)), y + ((p * 5 + i) % (rh - 4)), 2.5, 2.5);
+        }
+      }
+    }, 2, 2);
+
+    // Traditional terracotta roof tiles (紅瓦)
+    const roofTileTex = createCanvasTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#9e3b2b';
+      ctx.fillRect(0, 0, w, h);
+      const rows = 10, cols = 12;
+      const rw = w / cols, rh = h / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const shade = ((r * 7 + c * 13) % 20) - 10;
+          ctx.fillStyle = `rgb(${164 + shade}, ${64 + shade * 0.5}, ${44 + shade * 0.4})`;
+          ctx.fillRect(c * rw + 1, r * rh + 1, rw - 2, rh - 2);
+          ctx.fillStyle = 'rgba(0,0,0,0.18)';
+          ctx.fillRect(c * rw, (r + 1) * rh - 3, rw, 3);
+        }
+      }
+    }, 3, 2);
+
+    // Road asphalt texture with dashed center line
+    const bridgeRoadTex = createCanvasTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 600; i++) {
+        const v = 64 + (i * 19) % 28;
+        ctx.fillStyle = `rgba(${v},${v + 5},${v + 12},0.35)`;
+        ctx.fillRect((i * 73) % w, (i * 41) % h, 3, 3);
+      }
+      // Side white lines
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(14, 0, 7, h);
+      ctx.fillRect(w - 21, 0, 7, h);
+      // Center yellow dashed line
+      ctx.fillStyle = '#fbbf24';
+      for (let y = 12; y < h; y += 64) {
+        ctx.fillRect(w / 2 - 4, y, 8, 34);
+      }
+    }, 1, 8);
+
+    // Wood deck planks texture
+    const woodDeckTex = createCanvasTexture(256, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#8b5e3c';
+      ctx.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 24) {
+        const shift = (y % 48 === 0) ? 10 : -8;
+        ctx.fillStyle = `rgb(${146 + shift}, ${100 + shift * 0.7}, ${64 + shift * 0.5})`;
+        ctx.fillRect(0, y + 1, w, 21);
+        ctx.fillStyle = 'rgba(42,24,12,0.45)';
+        ctx.fillRect(0, y, w, 2);
+      }
+    }, 3, 3);
+
+    // Signboard canvas texture generator
+    function createSignTexture(text, bgColor, textColor, borderColor = '#ffffff', subtext = '') {
+      return createCanvasTexture(512, 144, (ctx, w, h) => {
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(10, 10, w - 20, h - 20);
+        ctx.fillStyle = textColor;
+        ctx.font = '900 54px "Noto Serif TC", "Microsoft JhengHei", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, w / 2, subtext ? h / 2 - 14 : h / 2 + 2);
+        if (subtext) {
+          ctx.font = '600 22px "Noto Sans TC", sans-serif';
+          ctx.fillStyle = borderColor;
+          ctx.fillText(subtext, w / 2, h / 2 + 34);
+        }
+      });
+    }
+
+    // =========================================================================
+    // 3. DETERMINISTIC TERRAIN & WALKABLE HEIGHT FUNCTIONS
+    // =========================================================================
+    function smoothstep(edge0, edge1, x) {
+      const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    }
+
+    function mosesCenterZ(x) {
+      return 45.5 + Math.sin((x - 44) * 0.13) * 4.2;
+    }
+
+    // Pure island landmass height (excludes bridge decks)
+    function getTerrainHeight(x, z) {
+      let h = -3.6; // Deep ocean bed
+
+      // Organic coastline perturbation
+      const coastNoise =
+        Math.sin(x * 0.065 + z * 0.04) * 0.11 +
+        Math.cos(x * 0.035 - z * 0.075) * 0.09 +
+        Math.sin(x * 0.12 + z * 0.11) * 0.04;
+
+      // 1) Main Island (馬公・湖西本島) centered around (0, 32)
+      {
+        const dx = (x - 1) / 53;
+        const dz = (z - 31) / 42;
+        const d = Math.sqrt(dx * dx + dz * dz) + coastNoise;
+        if (d < 1.25) {
+          const lobe = (1 - smoothstep(0.55, 1.12, d)) * 4.4;
+          // Gentle terrain undulation
+          const hill = (Math.sin(x * 0.08) * Math.cos(z * 0.08) * 0.55 + 0.35) * (1 - smoothstep(0.3, 1.0, d));
+          h = Math.max(h, -3.2 + lobe * 1.65 + hill);
+        }
+      }
+
+      // Twin Hearts Cliff Promontory (-21, 56) — elevates viewing deck above the cove
+      {
+        const dx = (x + 20) / 17;
+        const dz = (z - 53) / 13;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d < 1.2) {
+          const cliff = (1 - smoothstep(0.35, 1.05, d)) * 5.6;
+          h = Math.max(h, -2.5 + cliff * 1.42);
+        }
+      }
+
+      // Twin Hearts Shallow Turquoise Cove (-23, 76) — carve shallow seabed for stone weir
+      {
+        const dx = (x + 23) / 18;
+        const dz = (z - 75) / 15;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d < 1.0) {
+          const coveBlend = 1 - smoothstep(0.42, 0.98, d);
+          h = THREE.MathUtils.lerp(h, -0.58, coveBlend);
+        }
+      }
+
+      // Shanshui Golden Beach gentle slope (12, 69)
+      {
+        const dx = (x - 12) / 24;
+        const dz = (z - 67) / 17;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d < 1.1) {
+          const beach = (1 - smoothstep(0.25, 1.05, d)) * 2.5;
+          h = Math.max(h, -1.3 + beach);
+        }
+      }
+
+      // Guanyinting East Breakwater Island (70, 16) — destination of Rainbow Bridge
+      {
+        const dx = (x - 71) / 12;
+        const dz = (z - 16) / 11;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d < 1.2) {
+          const pier = (1 - smoothstep(0.35, 1.05, d)) * 3.1;
+          h = Math.max(h, -2.2 + pier * 1.5);
+        }
+      }
+
+      // 2) North Island (白沙・西嶼島) centered around (-6, -93)
+      {
+        const dx = (x + 6) / 62;
+        const dz = (z + 93) / 36;
+        const d = Math.sqrt(dx * dx + dz * dz) + coastNoise * 0.85;
+        if (d < 1.25) {
+          const lobe = (1 - smoothstep(0.5, 1.12, d)) * 5.2;
+          h = Math.max(h, -3.2 + lobe * 1.65);
+        }
+      }
+
+      // Lighthouse Headland Peak (-46, -104)
+      {
+        const dx = (x + 46) / 22;
+        const dz = (z + 104) / 20;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d < 1.15) {
+          const peak = (1 - smoothstep(0.22, 1.05, d)) * 5.8;
+          h = Math.max(h, 4.8 + peak);
+        }
+      }
+
+      // Zhongtun Windmill Hill (28, -82)
+      {
+        const dx = (x - 28) / 24;
+        const dz = (z + 82) / 19;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d < 1.15) {
+          const hill = (1 - smoothstep(0.25, 1.05, d)) * 3.2;
+          h = Math.max(h, 3.6 + hill);
+        }
+      }
+
+      // Daguoye Rainwater Pool slight depression (-15, -75)
+      {
+        const dx = (x + 15.5) / 8.5;
+        const dz = (z + 75.5) / 6.5;
+        const d = Math.sqrt(dx * dx + dz * dz);
+        if (d < 1.0 && h > 4.5) {
+          const dip = (1 - smoothstep(0.3, 1.0, d)) * 0.42;
+          h -= dip;
+        }
+      }
+
+      // 3) Chiyu Islet (赤嶼 — Moses destination) centered at (96, 48)
+      {
+        const dx = (x - 96) / 16;
+        const dz = (z - 48) / 14;
+        const d = Math.sqrt(dx * dx + dz * dz) + coastNoise * 0.5;
+        if (d < 1.2) {
+          const islet = (1 - smoothstep(0.18, 1.05, d)) * 8.2;
+          h = Math.max(h, -2.6 + islet * 1.32);
+        }
+      }
+
+      // 4) Moses Parts the Sea — S-shaped basalt pebble causeway (x: 44..88)
+      if (x >= 42 && x <= 90) {
+        const cz = mosesCenterZ(x);
+        const distZ = Math.abs(z - cz);
+        if (distZ < 6.5) {
+          const across = 1 - smoothstep(2.2, 6.2, distZ);
+          const endFade = smoothstep(42, 47, x) * (1 - smoothstep(84, 90, x));
+          const causewayY = -1.6 + across * 2.02;
+          if (endFade > 0.01) {
+            h = Math.max(h, THREE.MathUtils.lerp(-1.8, causewayY, endFade));
+          }
+        }
+      }
+
+      return h;
+    }
+
+    // Elevated walkable structures: Great Bridge, Rainbow Bridge, Viewing Deck
+    function getStructureHeight(x, z) {
+      let sh = -999;
+
+      // Penghu Great Bridge (x in [-4.4, 4.4], z in [-66, 0])
+      if (Math.abs(x) <= 4.35 && z >= -66 && z <= 0) {
+        if (z <= -9 && z >= -57) {
+          sh = Math.max(sh, 5.2);
+        } else if (z > -9) {
+          // South ramp z: 0 -> -9
+          const t = smoothstep(0, -9, z);
+          const base = getTerrainHeight(x, 0);
+          sh = Math.max(sh, THREE.MathUtils.lerp(base, 5.2, t));
+        } else {
+          // North ramp z: -66 -> -57
+          const t = smoothstep(-66, -57, z);
+          const base = getTerrainHeight(x, -66);
+          sh = Math.max(sh, THREE.MathUtils.lerp(base, 5.2, t));
+        }
+      }
+
+      // Xiying Rainbow Bridge (z in [13.7, 18.3], x in [29, 69])
+      if (Math.abs(z - 16) <= 2.35 && x >= 29 && x <= 69) {
+        if (x < 33) {
+          const t = smoothstep(29, 33, x);
+          const base = getTerrainHeight(29, 16);
+          sh = Math.max(sh, THREE.MathUtils.lerp(base, 2.4, t));
+        } else if (x > 67) {
+          const t = smoothstep(69, 67, x);
+          const base = getTerrainHeight(69, 16);
+          sh = Math.max(sh, THREE.MathUtils.lerp(base, 2.4, t));
+        } else {
+          const t = (x - 33) / 34;
+          const archY = 2.4 + Math.sin(t * Math.PI) * 3.45;
+          sh = Math.max(sh, archY);
+        }
+      }
+
+      // Twin Hearts Wooden Viewing Deck (x in [-27, -14], z in [53, 64])
+      if (x >= -27 && x <= -14 && z >= 53 && z <= 64) {
+        if (z >= 56) {
+          sh = Math.max(sh, 5.4);
+        } else {
+          const t = smoothstep(53, 56, z);
+          const base = getTerrainHeight(x, 53);
+          sh = Math.max(sh, THREE.MathUtils.lerp(base, 5.4, t));
+        }
+      }
+
+      return sh;
+    }
+
+    function getWalkableHeight(x, z) {
+      return Math.max(getTerrainHeight(x, z), getStructureHeight(x, z));
+    }
+
+    function isOnMosesCauseway(x, z) {
+      if (x < 48 || x > 84) return false;
+      return Math.abs(z - mosesCenterZ(x)) < 5.0;
+    }
+
+    // =========================================================================
+    // 4. THREE.JS SCENE, RENDERER & LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xa7d8f0, 0.0024);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 1200);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    // Lighting rig
+    const hemiLight = new THREE.HemisphereLight(0xdff5ff, 0x3f6b4b, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.9);
+    sunLight.position.set(85, 110, 65);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 360;
+    const shadowBound = 135;
+    sunLight.shadow.camera.left = -shadowBound;
+    sunLight.shadow.camera.right = shadowBound;
+    sunLight.shadow.camera.top = shadowBound;
+    sunLight.shadow.camera.bottom = -shadowBound;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // Ambient warm fill
+    const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.35);
+    fillLight.position.set(-70, 40, -60);
+    scene.add(fillLight);
+
+    // =========================================================================
+    // 5. CUSTOM SKY DOME, SUN, STARS & CLOUDS
+    // =========================================================================
+    const skyUniforms = {
+      topColor: { value: new THREE.Color(0x0b6fb5) },
+      horizonColor: { value: new THREE.Color(0xbce8f7) },
+      bottomColor: { value: new THREE.Color(0x165e7a) },
+      sunDir: { value: new THREE.Vector3(0.5, 0.65, 0.4).normalize() },
+      sunColor: { value: new THREE.Color(0xfff6d6) }
+    };
+    const skyGeo = new THREE.SphereGeometry(560, 32, 24);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: skyUniforms,
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 topColor;
+        uniform vec3 horizonColor;
+        uniform vec3 bottomColor;
+        uniform vec3 sunDir;
+        uniform vec3 sunColor;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 dir = normalize(vWorldPos);
+          float h = dir.y;
+          vec3 col = mix(horizonColor, topColor, pow(max(h, 0.0), 0.58));
+          if (h < 0.0) col = mix(horizonColor, bottomColor, min(1.0, -h * 4.0));
+          float sunDot = max(dot(dir, normalize(sunDir)), 0.0);
+          col += sunColor * pow(sunDot, 220.0) * 1.4;
+          col += sunColor * pow(sunDot, 16.0) * 0.28;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(skyMesh);
+
+    // Night Starfield
+    const starCount = 700;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(0.12 + Math.random() * 0.88);
+      const r = 490;
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.cos(phi);
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, transparent: true, opacity: 0.0 });
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    // Fluffy stylized 3D clouds
+    const cloudsGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0 });
+    for (let i = 0; i < 20; i++) {
+      const cloud = new THREE.Group();
+      const puffs = 3 + (i % 3);
+      for (let p = 0; p < puffs; p++) {
+        const s = 5 + ((i * 7 + p * 11) % 6);
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), cloudMat);
+        puff.position.set((p - puffs / 2) * 5.2, Math.sin(p * 1.6) * 1.4, (p % 2) * 2.5);
+        puff.scale.set(1.3, 0.68, 1.0);
+        cloud.add(puff);
+      }
+      cloud.position.set(
+        (Math.random() - 0.5) * 420,
+        58 + Math.random() * 34,
+        (Math.random() - 0.5) * 420
+      );
+      cloud.userData.speed = 0.55 + Math.random() * 0.65;
+      cloudsGroup.add(cloud);
+    }
+    scene.add(cloudsGroup);
+
+    // =========================================================================
+    // 6. TERRAIN MESH (VERTEX-COLORED ISLANDS, BEACHES, CLIFFS, MOSES PATH)
+    // =========================================================================
+    const terrainSize = 310;
+    const terrainSegs = 210;
+    const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, terrainSegs, terrainSegs);
+    terrainGeo.rotateX(-Math.PI / 2);
+
+    const posAttr = terrainGeo.attributes.position;
+    const colors = new Float32Array(posAttr.count * 3);
+    const tmpCol = new THREE.Color();
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      const y = getTerrainHeight(x, z);
+      posAttr.setY(i, y);
+
+      // Biome vertex coloring
+      const onMoses = isOnMosesCauseway(x, z);
+      const nearShanshui = Math.hypot(x - 12, z - 66) < 22;
+      const nearTwinCove = Math.hypot(x + 23, z - 75) < 19;
+
+      if (onMoses && y > -0.6) {
+        // Dark wet basalt pebbles for Moses path
+        const n = (Math.sin(x * 1.9 + z * 2.3) * 0.5 + 0.5) * 0.1;
+        tmpCol.setRGB(0.36 + n, 0.34 + n, 0.32 + n);
+      } else if (y < -0.15) {
+        // Turquoise sandy seabed
+        tmpCol.setHex(nearTwinCove ? 0x67d5c5 : 0x227f9c);
+      } else if (y < 1.15 || (nearShanshui && y < 2.2)) {
+        // Golden coral sand beach
+        const n = (Math.sin(x * 0.5 + z * 0.7) * 0.5 + 0.5) * 0.06;
+        tmpCol.setRGB(0.92 - n, 0.84 - n, 0.65 - n);
+      } else if (y > 8.6) {
+        // High coastal cliff grass & weathered basalt rock
+        tmpCol.setHex(0x55844c);
+      } else {
+        // Penghu sunlit coastal meadow (warm green + dry golden grass patches)
+        const n = Math.sin(x * 0.12) * Math.cos(z * 0.12);
+        tmpCol.setRGB(
+          0.35 + n * 0.06,
+          0.58 + n * 0.05,
+          0.30 + n * 0.03
+        );
+      }
+
+      colors[i * 3] = tmpCol.r;
+      colors[i * 3 + 1] = tmpCol.g;
+      colors[i * 3 + 2] = tmpCol.b;
+    }
+
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    terrainGeo.computeVertexNormals();
+
+    const terrainMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.9,
+      metalness: 0.02
+    });
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    // =========================================================================
+    // 7. ANIMATED SHADER OCEAN WITH MOSES PARTING TIDE & SHORE FOAM
+    // =========================================================================
+    const waterUniforms = {
+      uTime: { value: 0 },
+      uTideLevel: { value: 0.18 }, // 0 = low tide (Moses open), 1 = high tide (covered)
+      uDeepColor: { value: new THREE.Color(0x074b73) },
+      uShallowColor: { value: new THREE.Color(0x1bc4ba) },
+      uSunDir: { value: new THREE.Vector3(0.5, 0.65, 0.4).normalize() },
+      uSunColor: { value: new THREE.Color(0xfff4d6) },
+      uSkyColor: { value: new THREE.Color(0x9bd7f2) }
+    };
+
+    const waterGeo = new THREE.PlaneGeometry(760, 760, 180, 180);
+    waterGeo.rotateX(-Math.PI / 2);
+
+    const waterMat = new THREE.ShaderMaterial({
+      transparent: true,
+      uniforms: waterUniforms,
+      vertexShader: `
+        uniform float uTime;
+        uniform float uTideLevel;
+        varying vec3 vWorldPos;
+        varying float vWave;
+        varying float vMosesPart;
+
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          float w1 = sin(wp.x * 0.14 + uTime * 1.45) * 0.11;
+          float w2 = cos(wp.z * 0.16 - uTime * 1.15) * 0.09;
+          float w3 = sin((wp.x + wp.z) * 0.09 + uTime * 0.85) * 0.07;
+          float wave = w1 + w2 + w3;
+
+          // Moses Sea Parting channel along x in [45, 87]
+          float cz = 45.5 + sin((wp.x - 44.0) * 0.13) * 4.2;
+          float distZ = abs(wp.z - cz);
+          float inX = smoothstep(43.0, 49.0, wp.x) * (1.0 - smoothstep(83.0, 89.0, wp.x));
+          // As uTideLevel goes from 0 -> 1, the water closes over the pebble path
+          float partWidth = mix(7.2, 0.0, clamp(uTideLevel * 1.45, 0.0, 1.0));
+          float mosesMask = inX * (1.0 - smoothstep(max(0.1, partWidth - 2.6), partWidth + 1.5, distZ));
+
+          // Water elevation responds to tide locally at Moses channel
+          float tideOffset = mix(-0.18, 0.58, uTideLevel) * inX;
+          wp.y = wave + tideOffset - mosesMask * 0.92;
+
+          vWorldPos = wp.xyz;
+          vWave = wave;
+          vMosesPart = mosesMask;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uDeepColor;
+        uniform vec3 uShallowColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform vec3 uSkyColor;
+        varying vec3 vWorldPos;
+        varying float vWave;
+        varying float vMosesPart;
+
+        void main() {
+          // Distance from island centers gives shallow turquoise aura
+          float dMain = length((vWorldPos.xz - vec2(1.0, 31.0)) / vec2(62.0, 50.0));
+          float dNorth = length((vWorldPos.xz - vec2(-6.0, -93.0)) / vec2(70.0, 44.0));
+          float dTwin = length((vWorldPos.xz - vec2(-23.0, 75.0)) / vec2(22.0, 18.0));
+          float dChiyu = length((vWorldPos.xz - vec2(96.0, 48.0)) / vec2(22.0, 20.0));
+          float dMin = min(min(dMain, dNorth), min(dTwin, dChiyu));
+
+          float shallowFactor = 1.0 - smoothstep(0.62, 1.42, dMin);
+          vec3 waterCol = mix(uDeepColor, uShallowColor, shallowFactor);
+
+          // Procedural normal for shimmering sunlight
+          vec3 n = normalize(vec3(
+            cos(vWorldPos.x * 0.25 + uTime * 1.6) * 0.14 + sin(vWorldPos.z * 0.31 - uTime) * 0.08,
+            1.0,
+            sin(vWorldPos.z * 0.24 - uTime * 1.4) * 0.14 + cos(vWorldPos.x * 0.28 + uTime * 0.9) * 0.08
+          ));
+
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.2);
+          waterCol = mix(waterCol, uSkyColor, fresnel * 0.52);
+
+          // Specular sun sparkle
+          vec3 halfDir = normalize(normalize(uSunDir) + viewDir);
+          float spec = pow(max(dot(n, halfDir), 0.0), 96.0);
+          waterCol += uSunColor * spec * 1.15;
+
+          // Subtle foam along wave crests & parting edges
+          float foamEdge = smoothstep(0.18, 0.26, vWave + sin(vWorldPos.x * 0.6 + vWorldPos.z * 0.5 + uTime * 2.0) * 0.06);
+          waterCol = mix(waterCol, vec3(0.95, 0.99, 1.0), foamEdge * 0.25);
+
+          // Make Twin Hearts cove extra translucent so the stone weir glows through
+          float coveClear = 1.0 - smoothstep(0.4, 1.0, dTwin);
+          float alpha = mix(0.88, 0.58, shallowFactor * 0.55 + coveClear * 0.45);
+          if (vMosesPart > 0.55) alpha *= 0.2;
+
+          gl_FragColor = vec4(waterCol, alpha);
+        }
+      `
+    });
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.position.y = 0.02;
+    scene.add(waterMesh);
+
+    // =========================================================================
+    // 8. BUILD ALL 8 ICONIC PENGHU LANDMARKS + CULTURAL DETAILS
+    // =========================================================================
+    const dynamicAnimators = []; // Functions called each frame (dt, elapsed)
+    const nightGlowMaterials = []; // Materials that brighten at night
+    const nightPointLights = []; // Lights toggled/dimmed by time of day
+
+    // Helper: create a decorative stone path between points
+    function buildCoastalPlaza() {
+      const plazaGroup = new THREE.Group();
+      const y = getTerrainHeight(0, 24);
+
+      // Circular stone welcome plaza
+      const plazaDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(9.5, 10.2, 0.35, 32),
+        new THREE.MeshStandardMaterial({ color: 0xe6decb, roughness: 0.85 })
+      );
+      plazaDisc.position.set(0, y + 0.05, 24);
+      plazaDisc.receiveShadow = true;
+      plazaGroup.add(plazaDisc);
+
+      // Inner mosaic compass ring
+      const innerRing = new THREE.Mesh(
+        new THREE.RingGeometry(4.8, 5.6, 32),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.6, side: THREE.DoubleSide })
+      );
+      innerRing.rotation.x = -Math.PI / 2;
+      innerRing.position.set(0, y + 0.24, 24);
+      plazaGroup.add(innerRing);
+
+      // Welcome Penghu Signpost
+      const signPost = new THREE.Group();
+      const postL = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.16, 3.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 })
+      );
+      postL.position.set(-1.6, 1.6, 0);
+      const postR = postL.clone();
+      postR.position.set(1.6, 1.6, 0);
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 1.15, 0.18),
+        new THREE.MeshStandardMaterial({
+          map: createSignTexture('歡迎來到 澎湖菊島', '#0c4a6e', '#ffffff', '#38bdf8', 'WELCOME TO PENGHU 3D'),
+          roughness: 0.45
+        })
+      );
+      board.position.set(0, 2.55, 0);
+      board.castShadow = true;
+      signPost.add(postL, postR, board);
+      signPost.position.set(0, y + 0.1, 15.2);
+      plazaGroup.add(signPost);
+
+      // Paved road strips leading north to Great Bridge and west to Erkan
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+      for (let z = 14; z >= 0; z -= 2.4) {
+        const ry = getWalkableHeight(0, z);
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.22, 2.6), roadMat);
+        slab.position.set(0, ry - 0.02, z);
+        slab.receiveShadow = true;
+        plazaGroup.add(slab);
+      }
+
+      scene.add(plazaGroup);
+    }
+
+    // -------------------------------------------------------------------------
+    // LANDMARK 1: 澎湖跨海大橋 (Penghu Great Bridge)
+    // -------------------------------------------------------------------------
+    function buildPenghuGreatBridge() {
+      const g = new THREE.Group();
+      const whiteConcrete = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 });
+      const blueTrim = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.5 });
+      const roadMat = new THREE.MeshStandardMaterial({ map: bridgeRoadTex, roughness: 0.85 });
+
+      // Main flat span (z: -57 to -9)
+      const mainDeck = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.7, 48.2), roadMat);
+      mainDeck.position.set(0, 4.88, -33);
+      mainDeck.receiveShadow = true;
+      mainDeck.castShadow = true;
+      g.add(mainDeck);
+
+      // Side curbs & railings along the span
+      for (const side of [-1, 1]) {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.15, 48.2), whiteConcrete);
+        curb.position.set(side * 4.35, 5.45, -33);
+        curb.castShadow = true;
+        g.add(curb);
+
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 48.2), blueTrim);
+        rail.position.set(side * 4.35, 6.22, -33);
+        g.add(rail);
+      }
+
+      // South & North Ramps
+      function buildRamp(zStart, zEnd) {
+        const steps = 10;
+        for (let i = 0; i < steps; i++) {
+          const z0 = THREE.MathUtils.lerp(zStart, zEnd, i / steps);
+          const z1 = THREE.MathUtils.lerp(zStart, zEnd, (i + 1) / steps);
+          const zm = (z0 + z1) / 2;
+          const y0 = getWalkableHeight(0, z0);
+          const y1 = getWalkableHeight(0, z1);
+          const segLen = Math.hypot(z1 - z0, y1 - y0) + 0.15;
+          const angle = Math.atan2(y1 - y0, Math.abs(z1 - z0)) * (zEnd < zStart ? 1 : -1);
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.65, segLen), roadMat);
+          seg.position.set(0, (y0 + y1) / 2 - 0.3, zm);
+          seg.rotation.x = angle;
+          seg.receiveShadow = true;
+          g.add(seg);
+        }
+      }
+      buildRamp(0, -9);
+      buildRamp(-66, -57);
+
+      // Support Piers standing in the sea
+      for (let z = -12; z >= -54; z -= 8.4) {
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(7.2, 8.5, 1.4), whiteConcrete);
+        pier.position.set(0, 0.8, z);
+        pier.castShadow = true;
+        pier.receiveShadow = true;
+        g.add(pier);
+
+        // Coastal bridge lamps
+        const lampGlowMat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xfbbf24,
+          emissiveIntensity: 0.2
+        });
+        nightGlowMaterials.push(lampGlowMat);
+
+        for (const side of [-1, 1]) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.6, 8), whiteConcrete);
+          pole.position.set(side * 4.2, 7.2, z);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), lampGlowMat);
+          bulb.position.set(side * 3.85, 8.9, z);
+          g.add(pole, bulb);
+        }
+      }
+
+      // Iconic White Archway Gate ("澎湖跨海大橋") at South Entrance (z = -9.5)
+      function createBridgeArch(zPos) {
+        const archGroup = new THREE.Group();
+        const archRadius = 5.6;
+        const archGeo = new THREE.TorusGeometry(archRadius, 0.62, 12, 32, Math.PI);
+        const arch = new THREE.Mesh(archGeo, whiteConcrete);
+        arch.position.set(0, 6.3, 0);
+        arch.castShadow = true;
+        archGroup.add(arch);
+
+        // Twin thick vertical pillars supporting the arch
+        for (const side of [-1, 1]) {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 6.8, 1.4), whiteConcrete);
+          pillar.position.set(side * archRadius, 3.6, 0);
+          pillar.castShadow = true;
+          archGroup.add(pillar);
+        }
+
+        // Crossbeam Signboard
+        const signTex = createSignTexture('澎湖跨海大橋', '#f8fafc', '#0c4a6e', '#0284c7', 'PENGHU GREAT BRIDGE');
+        const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4 });
+        const signBox = new THREE.Mesh(new THREE.BoxGeometry(8.2, 2.0, 0.55), [
+          whiteConcrete, whiteConcrete, whiteConcrete, whiteConcrete, signMat, signMat
+        ]);
+        signBox.position.set(0, 10.6, 0);
+        signBox.castShadow = true;
+        archGroup.add(signBox);
+
+        archGroup.position.set(0, 4.9, zPos);
+        return archGroup;
+      }
+
+      g.add(createBridgeArch(-9.5));
+      g.add(createBridgeArch(-56.5));
+      scene.add(g);
+    }
+
+    // -------------------------------------------------------------------------
+    // LANDMARK 2: 七美雙心石滬 (Twin Hearts Stone Weir + Viewing Deck)
+    // -------------------------------------------------------------------------
+    function buildTwinHeartsStoneWeir() {
+      const g = new THREE.Group();
+      const basaltMat = new THREE.MeshStandardMaterial({ color: 0x3b3a39, roughness: 0.92 });
+      const basaltWetMat = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.65 });
+
+      const cx = -23, cz = 75.5;
+
+      // Helper to lay stones along a parametric heart curve
+      function layHeartWeir(scale, offsetX, offsetZ, rotY, stoneCount) {
+        for (let i = 0; i < stoneCount; i++) {
+          const t = (i / stoneCount) * Math.PI * 2;
+          // Leave small tidal entrance gap at the top-inner curve
+          if (scale > 0.6 && Math.abs(t - Math.PI) < 0.22) continue;
+          const hx = 16 * Math.pow(Math.sin(t), 3) * 0.062 * scale;
+          const hz = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.062 * scale;
+          const rx = hx * Math.cos(rotY) - hz * Math.sin(rotY);
+          const rz = hx * Math.sin(rotY) + hz * Math.cos(rotY);
+
+          const rock = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.55 + (i % 3) * 0.16, 0),
+            i % 2 === 0 ? basaltMat : basaltWetMat
+          );
+          rock.position.set(cx + offsetX + rx, 0.12 + (i % 3) * 0.07, cz + offsetZ + rz);
+          rock.scale.set(1.25, 0.85, 1.15);
+          rock.rotation.set(i * 0.7, i * 1.1, i * 0.4);
+          rock.castShadow = true;
+          rock.receiveShadow = true;
+          g.add(rock);
+        }
+      }
+
+      // Outer Heart & Inner Nested Heart (iconic Twin Hearts silhouette!)
+      layHeartWeir(11.5, 0, 0, 0.18, 92);
+      layHeartWeir(6.2, 0.7, -2.5, 0.18, 56);
+
+      // Extended basalt tidal wing walls
+      for (let i = 0; i < 16; i++) {
+        const rockL = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), basaltMat);
+        rockL.position.set(cx - 8.5 - i * 0.75, 0.1, cz - 7.5 - i * 0.45);
+        rockL.scale.set(1.3, 0.8, 1.1);
+        g.add(rockL);
+
+        const rockR = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), basaltMat);
+        rockR.position.set(cx + 8.5 + i * 0.65, 0.1, cz - 6.8 - i * 0.35);
+        rockR.scale.set(1.3, 0.8, 1.1);
+        g.add(rockR);
+      }
+
+      // Tiny bright reef fish swimming happily inside the heart!
+      const fishGroup = new THREE.Group();
+      const fishMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.25 });
+      const fishes = [];
+      for (let i = 0; i < 9; i++) {
+        const fish = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.48, 6), fishMat);
+        fish.rotation.x = Math.PI / 2;
+        fish.userData = {
+          angle: (i / 9) * Math.PI * 2,
+          radius: 1.8 + (i % 3) * 1.1,
+          speed: 0.65 + (i % 4) * 0.18
+        };
+        fishGroup.add(fish);
+        fishes.push(fish);
+      }
+      g.add(fishGroup);
+
+      dynamicAnimators.push((dt, t) => {
+        for (const f of fishes) {
+          f.userData.angle += dt * f.userData.speed;
+          const a = f.userData.angle;
+          const r = f.userData.radius;
+          f.position.set(cx + 0.5 + Math.cos(a) * r, -0.22, cz - 1.5 + Math.sin(a) * r);
+          f.rotation.z = a;
+        }
+      });
+
+      // Cliffside Wooden Viewing Deck overlooking Twin Hearts
+      const deckMat = new THREE.MeshStandardMaterial({ map: woodDeckTex, roughness: 0.85 });
+      const postMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 });
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(13, 0.45, 8.2), deckMat);
+      deck.position.set(-20.5, 5.18, 60);
+      deck.receiveShadow = true;
+      deck.castShadow = true;
+      g.add(deck);
+
+      // Viewing deck ramp from cliff trail
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.35, 3.6), deckMat);
+      ramp.position.set(-20.5, 4.92, 54.4);
+      ramp.rotation.x = 0.14;
+      ramp.receiveShadow = true;
+      g.add(ramp);
+
+      // Deck support pilings & perimeter wooden safety fence
+      for (const px of [-26.5, -20.5, -14.5]) {
+        const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 6.2, 8), postMat);
+        piling.position.set(px, 2.1, 63.6);
+        g.add(piling);
+      }
+      // Front & side rails
+      const frontRail = new THREE.Mesh(new THREE.BoxGeometry(13, 0.14, 0.16), postMat);
+      frontRail.position.set(-20.5, 6.35, 63.9);
+      g.add(frontRail);
+      for (let rx = -26.8; rx <= -14.2; rx += 2.1) {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.15, 0.16), postMat);
+        p.position.set(rx, 5.85, 63.9);
+        g.add(p);
+      }
+
+      // Cute heart-inspired photo ring mounted on clean white pedestal posts
+      const heartFrameMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 });
+      const pedMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+      const frameArch = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.12, 10, 24), heartFrameMat);
+      frameArch.position.set(-15.8, 7.25, 62.6);
+      frameArch.rotation.y = -0.35;
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.72, 10), pedMat);
+      ped.position.set(-15.8, 5.76, 62.6);
+      g.add(frameArch, ped);
+
+      scene.add(g);
+    }
+
+    // -------------------------------------------------------------------------
+    // LANDMARK 3: 大菓葉柱狀玄武岩 (Daguoye Columnar Basalt Cliffs)
+    // -------------------------------------------------------------------------
+    function buildDaguoyeBasalt() {
+      const g = new THREE.Group();
+      const palette = [0x4b4642, 0x5c534a, 0x6c5e50, 0x3e3b39, 0x76634d];
+      const mats = palette.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.88, flatShading: true }));
+
+      // Dramatic curved cliff wall of hexagonal basalt columns
+      const baseX = -24, baseZ = -84;
+      for (let i = 0; i < 62; i++) {
+        const t = i / 61;
+        const angle = -0.55 + t * 1.45;
+        const radius = 14 + (i % 3) * 1.1;
+        const cx = baseX - Math.cos(angle) * radius + 11;
+        const cz = baseZ - Math.sin(angle) * radius + 3;
+        const groundY = getTerrainHeight(cx, cz);
+        const colH = 8.5 + Math.sin(t * Math.PI) * 7.8 + ((i * 19) % 5) * 0.75;
+        const colR = 0.65 + (i % 3) * 0.14;
+
+        // 6-sided hexagonal prism!
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(colR, colR * 1.04, colH, 6), mats[i % mats.length]);
+        col.position.set(cx, groundY + colH * 0.5 - 0.8, cz);
+        col.rotation.y = (i % 6) * 0.52;
+        col.rotation.z = ((i % 5) - 2) * 0.025;
+        col.castShadow = true;
+        col.receiveShadow = true;
+        g.add(col);
+
+        // Second stepped front row for realistic fractured basalt strata
+        if (i % 2 === 0) {
+          const frontH = colH * (0.38 + (i % 4) * 0.08);
+          const fCol = new THREE.Mesh(new THREE.CylinderGeometry(colR * 0.9, colR, frontH, 6), mats[(i + 2) % mats.length]);
+          fCol.position.set(cx + Math.cos(angle) * 1.35, groundY + frontH * 0.5 - 0.7, cz + Math.sin(angle) * 1.35);
+          fCol.castShadow = true;
+          fCol.receiveShadow = true;
+          g.add(fCol);
+        }
+      }
+
+      // Mirror-like shallow rainwater reflection pool at the base of the basalt cliff
+      const poolY = getTerrainHeight(-15.5, -75.5) + 0.14;
+      const poolGeo = new THREE.CircleGeometry(6.8, 28);
+      poolGeo.rotateX(-Math.PI / 2);
+      const poolMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        roughness: 0.08,
+        metalness: 0.65,
+        transparent: true,
+        opacity: 0.76
+      });
+      const pool = new THREE.Mesh(poolGeo, poolMat);
+      pool.position.set(-15.5, poolY, -75.5);
+      pool.scale.set(1.2, 1, 0.85);
+      g.add(pool);
+
+      // Wooden interpretive sign
+      const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(2.8, 1.0, 0.14),
+        new THREE.MeshStandardMaterial({
+          map: createSignTexture('大菓葉柱狀玄武岩', '#3f362e', '#fef3c7', '#d97706', 'DAGUOYE BASALT CLIFF')
+        })
+      );
+      sign.position.set(-10.5, getTerrainHeight(-10.5, -72) + 1.5, -72);
+      sign.rotation.y = 0.6;
+      g.add(sign);
+
+      scene.add(g);
+    }
+
+    // -------------------------------------------------------------------------
+    // LANDMARK 4: 二崁古厝聚落 (Erkan Traditional Coral-Stone Village)
+    // -------------------------------------------------------------------------
+    function buildErkanVillage() {
+      const g = new THREE.Group();
+      const coralMat = new THREE.MeshStandardMaterial({ map: coralStoneTex, roughness: 0.9 });
+      const redBrickMat = new THREE.MeshStandardMaterial({ color: 0xa43828, roughness: 0.85 });
+      const roofMat = new THREE.MeshStandardMaterial({ map: roofTileTex, roughness: 0.78 });
+      const woodDoorMat = new THREE.MeshStandardMaterial({ color: 0x5c2c16, roughness: 0.7 });
+      const whiteTrimMat = new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 0.75 });
+      const lanternMat = new THREE.MeshStandardMaterial({
+        color: 0xef4444,
+        emissive: 0xdc2626,
+        emissiveIntensity: 0.35
+      });
+      nightGlowMaterials.push(lanternMat);
+
+      function buildMinnanHouse(x, z, rotY, scale = 1, shopSign = '') {
+        const house = new THREE.Group();
+        const hy = getTerrainHeight(x, z);
+
+        // Coral-stone main body
+        const body = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.4, 5.0), coralMat);
+        body.position.y = 1.7;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        house.add(body);
+
+        // Red brick corner pilasters & doorway trim
+        for (const sx of [-3.55, 3.55]) {
+          for (const sz of [-2.45, 2.45]) {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.45, 3.45, 0.45), redBrickMat);
+            col.position.set(sx, 1.72, sz);
+            house.add(col);
+          }
+        }
+        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.85, 2.45, 0.25), redBrickMat);
+        doorFrame.position.set(0, 1.22, 2.48);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.15, 0.3), woodDoorMat);
+        door.position.set(0, 1.08, 2.5);
+        house.add(doorFrame, door);
+
+        // Side wooden-lattice windows
+        for (const wx of [-2.1, 2.1]) {
+          const win = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.22), whiteTrimMat);
+          win.position.set(wx, 1.8, 2.48);
+          house.add(win);
+        }
+
+        // Traditional pitched terracotta roof with Minnan curved ridge (燕尾脊)
+        const roofL = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.26, 3.4), roofMat);
+        roofL.position.set(0, 4.15, 1.35);
+        roofL.rotation.x = 0.46;
+        roofL.castShadow = true;
+        const roofR = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.26, 3.4), roofMat);
+        roofR.position.set(0, 4.15, -1.35);
+        roofR.rotation.x = -0.46;
+        roofR.castShadow = true;
+        house.add(roofL, roofR);
+
+        // Gable triangles (馬背山牆)
+        const gableGeo = new THREE.ConeGeometry(2.65, 1.7, 4);
+        gableGeo.rotateY(Math.PI / 4);
+        const gable = new THREE.Mesh(gableGeo, coralMat);
+        gable.position.set(0, 4.1, 0);
+        gable.scale.set(1.9, 1.0, 1.3);
+        house.add(gable);
+
+        // Swallowtail upturned roof ridge
+        const ridge = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.32, 0.34), redBrickMat);
+        ridge.position.set(0, 4.95, 0);
+        house.add(ridge);
+        for (const sx of [-4.2, 4.2]) {
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.26, 0.3), redBrickMat);
+          tail.position.set(sx, 5.18, 0);
+          tail.rotation.z = sx > 0 ? 0.45 : -0.45;
+          house.add(tail);
+        }
+
+        // Pair of red lanterns hanging by the front door
+        for (const lx of [-1.25, 1.25]) {
+          const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), lanternMat);
+          lantern.scale.set(1, 1.25, 1);
+          lantern.position.set(lx, 2.75, 2.78);
+          house.add(lantern);
+        }
+
+        // Optional Penghu specialty shop signboard ("二崁杏仁茶" / "仙人掌冰")
+        if (shopSign) {
+          const sign = new THREE.Mesh(
+            new THREE.BoxGeometry(2.8, 0.85, 0.14),
+            new THREE.MeshStandardMaterial({
+              map: createSignTexture(shopSign, '#7f1d1d', '#fef3c7', '#fbbf24')
+            })
+          );
+          sign.position.set(0, 3.05, 2.7);
+          house.add(sign);
+        }
+
+        house.scale.setScalar(scale);
+        house.position.set(x, hy - 0.12, z);
+        house.rotation.y = rotY;
+        g.add(house);
+      }
+
+      // Arrange 5 courtyard houses forming a cozy walkable village square
+      buildMinnanHouse(-28, 27, 0.1, 1.05, '二崁杏仁茶');
+      buildMinnanHouse(-36, 36, Math.PI / 2, 1.0, '澎湖仙人掌冰');
+      buildMinnanHouse(-27, 45, Math.PI - 0.08, 1.02, '二崁陳家古厝');
+      buildMinnanHouse(-19, 25, -0.45, 0.92, '');
+      buildMinnanHouse(-35, 44, 0.85, 0.9, '');
+
+      // Village cobblestone courtyard & coral-stone low garden walls (菜宅)
+      const cy = getTerrainHeight(-26, 36);
+      const square = new THREE.Mesh(
+        new THREE.CylinderGeometry(8.5, 9, 0.18, 20),
+        new THREE.MeshStandardMaterial({ color: 0xd6cab8, roughness: 0.95 })
+      );
+      square.position.set(-26, cy + 0.02, 36);
+      square.receiveShadow = true;
+      g.add(square);
+
+      // Warm night glow in the Erkan square
+      const villageLight = new THREE.PointLight(0xff8a3d, 0, 26);
+      villageLight.position.set(-26, cy + 4.5, 36);
+      g.add(villageLight);
+      nightPointLights.push({ light: villageLight, nightIntensity: 2.8, sunsetIntensity: 1.2 });
+
+      scene.add(g);
+    }
+
+    // -------------------------------------------------------------------------
+    // LANDMARK 5: 漁翁島燈塔 (Yuwengdao / Xiyu Lighthouse)
+    // -------------------------------------------------------------------------
+    function buildYuwengdaoLighthouse() {
+      const g = new THREE.Group();
+      const lx = -46, lz = -104;
+      const ly = getTerrainHeight(lx, lz);
+
+      const whiteWall = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
+      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.5 });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.65,
+        transparent: true,
+        opacity: 0.88
+      });
+      nightGlowMaterials.push(glassMat);
+
+      // Whitewashed courtyard base
+      const compound = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 10.5, 0.8, 24), whiteWall);
+      compound.position.set(lx, ly + 0.1, lz);
+      compound.receiveShadow = true;
+      g.add(compound);
+
+      // Low whitewashed perimeter wall (with opening on SE side)
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        if (a > 0.3 && a < 1.2) continue; // Entrance gate gap
+        const wallSeg = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.35, 0.42), whiteWall);
+        wallSeg.position.set(lx + Math.cos(a) * 9.0, ly + 1.0, lz + Math.sin(a) * 9.0);
+        wallSeg.rotation.y = -a + Math.PI / 2;
+        wallSeg.castShadow = true;
+        g.add(wallSeg);
+      }
+
+      // Snow-white tapered cylindrical lighthouse tower
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.55, 13.5, 24), whiteWall);
+      tower.position.set(lx, ly + 7.1, lz);
+      tower.castShadow = true;
+      tower.receiveShadow = true;
+      g.add(tower);
+
+      // Balcony ring
+      const balcony = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.1, 0.6, 24), darkMetal);
+      balcony.position.set(lx, ly + 13.9, lz);
+      g.add(balcony);
+
+      // Glass lantern room & black dome cupola
+      const lanternRoom = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 2.1, 16), glassMat);
+      lanternRoom.position.set(lx, ly + 15.1, lz);
+      g.add(lanternRoom);
+
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1.62, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), darkMetal);
+      dome.position.set(lx, ly + 16.1, lz);
+      g.add(dome);
+
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.5, 8), darkMetal);
+      spire.position.set(lx, ly + 18.2, lz);
+      g.add(spire);
+
+      // Adjacent white keeper's cottage with red roof
+      const cottage = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.8, 3.8), whiteWall);
+      cottage.position.set(lx + 4.8, ly + 1.8, lz - 3.6);
+      cottage.rotation.y = 0.45;
+      cottage.castShadow = true;
+      const cRoof = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.4, 4.3), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.75 }));
+      cRoof.position.set(lx + 4.8, ly + 3.3, lz - 3.6);
+      cRoof.rotation.y = 0.45;
+      g.add(cottage, cRoof);
+
+      // Rotating volumetric golden light beams (twin beams sweeping the sea!)
+      const beamPivot = new THREE.Group();
+      beamPivot.position.set(lx, ly + 15.1, lz);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const beamGeo = new THREE.ConeGeometry(5.2, 48, 18, 1, true);
+      beamGeo.translate(0, -24, 0);
+      beamGeo.rotateX(Math.PI / 2);
+
+      const beam1 = new THREE.Mesh(beamGeo, beamMat);
+      const beam2 = new THREE.Mesh(beamGeo, beamMat);
+      beam2.rotation.y = Math.PI;
+      beamPivot.add(beam1, beam2);
+      g.add(beamPivot);
+
+      // Store reference so time-of-day can boost beacon opacity
+      beamMat.userData = { isBeacon: true };
+      nightGlowMaterials.push(beamMat);
+
+      dynamicAnimators.push((dt) => {
+        beamPivot.rotation.y += dt * 0.55;
+      });
+
+      scene.add(g);
+    }
+
+    // -------------------------------------------------------------------------
+    // LANDMARK 6: 摩西分海 — 奎壁山赤嶼 (Moses Parts the Sea & Chiyu Islet)
+    // -------------------------------------------------------------------------
+    function buildMosesSeaAndChiyu() {
+      const g = new THREE.Group();
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0x3b3836, roughness: 0.92, flatShading: true });
+      const signWood = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+
+      // Decorative basalt stepping boulders bordering the S-shaped pebble trail
+      for (let x = 49; x <= 84; x += 2.8) {
+        const cz = mosesCenterZ(x);
+        for (const side of [-1, 1]) {
+          if ((Math.floor(x) + side) % 3 === 0) continue;
+          const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + (x % 3) * 0.14, 0), rockMat);
+          b.position.set(x, 0.25, cz + side * (2.6 + (x % 2) * 0.5));
+          b.scale.set(1.2, 0.65, 1.1);
+          g.add(b);
+        }
+      }
+
+      // Chiyu Islet dramatic volcanic rocks & summit flag
+      const peakY = getTerrainHeight(96, 48);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const r = 6 + (i % 3) * 2.5;
+        const rx = 96 + Math.cos(a) * r;
+        const rz = 48 + Math.sin(a) * r;
+        const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6 + (i % 3) * 0.5, 0), rockMat);
+        boulder.position.set(rx, getTerrainHeight(rx, rz) + 0.5, rz);
+        boulder.rotation.set(i, i * 0.7, 0);
+        boulder.castShadow = true;
+        g.add(boulder);
+      }
+
+      // Chiyu Islet summit wooden marker
+      const markerPost = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 3.6, 8), signWood);
+      markerPost.position.set(96, peakY + 1.8, 48);
+      const markerBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.9, 0.14),
+        new THREE.MeshStandardMaterial({
+          map: createSignTexture('赤嶼登頂成功！', '#0f766e', '#ffffff', '#5eead4', 'CHIYU ISLET')
+        })
+      );
+      markerBoard.position.set(96, peakY + 3.2, 48);
+      markerBoard.rotation.y = -Math.PI / 2;
+      g.add(markerPost, markerBoard);
+
+      // Kuibishan shore entrance signboard
+      const shoreSign = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 1.0, 0.16),
+        new THREE.MeshStandardMaterial({
+          map: createSignTexture('奎壁山 摩西分海', '#0c4a6e', '#ffffff', '#38bdf8', 'MOSES PARTS THE SEA')
+        })
+      );
+      shoreSign.position.set(45.5, getTerrainHeight(45.5, 41) + 1.8, 41);
+      shoreSign.rotation.y = -Math.PI / 2.4;
+      g.add(shoreSign);
+
+      scene.add(g);
+    }
+
+    // -------------------------------------------------------------------------
+    // LANDMARK 7: 觀音亭・西瀛虹橋 (Xiying Rainbow Bridge + Shanshui Beach)
+    // -------------------------------------------------------------------------
+    function buildRainbowBridgeAndBeach() {
+      const g = new THREE.Group();
+
+      // Walkable arched deck & smooth shore approach ramps from x = 29 to 69 along z = 16
+      const deckMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
+      const abutmentMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 });
+      const steps = 34;
+      for (let i = 0; i < steps; i++) {
+        const x0 = THREE.MathUtils.lerp(29, 69, i / steps);
+        const x1 = THREE.MathUtils.lerp(29, 69, (i + 1) / steps);
+        const xm = (x0 + x1) / 2;
+        const y0 = getStructureHeight(x0, 16);
+        const y1 = getStructureHeight(x1, 16);
+        const len = Math.hypot(x1 - x0, y1 - y0) + 0.1;
+        const ang = Math.atan2(y1 - y0, x1 - x0);
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(len, 0.45, 4.6), deckMat);
+        plank.position.set(xm, (y0 + y1) / 2 - 0.21, 16);
+        plank.rotation.z = ang;
+        plank.receiveShadow = true;
+        plank.castShadow = true;
+        g.add(plank);
+      }
+      // Solid concrete bridge abutments grounding both ends cleanly into shore
+      for (const ax of [33, 67]) {
+        const abut = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4.2, 5.1), abutmentMat);
+        abut.position.set(ax, 0.4, 16);
+        g.add(abut);
+      }
+
+      // Iconic 7-color glowing steel rainbow arches!
+      const rainbowColors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x06b6d4, 0x3b82f6, 0xa855f7];
+      const archSegs = 28;
+      for (let i = 0; i < archSegs; i++) {
+        const t0 = i / archSegs;
+        const t1 = (i + 1) / archSegs;
+        const x0 = THREE.MathUtils.lerp(34, 66, t0);
+        const x1 = THREE.MathUtils.lerp(34, 66, t1);
+        const y0 = 2.6 + Math.sin(t0 * Math.PI) * 8.6;
+        const y1 = 2.6 + Math.sin(t1 * Math.PI) * 8.6;
+        const col = rainbowColors[Math.floor((i / archSegs) * rainbowColors.length)];
+        const mat = new THREE.MeshStandardMaterial({
+          color: col,
+          emissive: col,
+          emissiveIntensity: 0.35,
+          roughness: 0.35
+        });
+        nightGlowMaterials.push(mat);
+
+        const segLen = Math.hypot(x1 - x0, y1 - y0) + 0.08;
+        const ang = Math.atan2(y1 - y0, x1 - x0);
+        for (const side of [-2.25, 2.25]) {
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, segLen, 10), mat);
+          tube.position.set((x0 + x1) / 2, (y0 + y1) / 2, 16 + side);
+          tube.rotation.z = ang - Math.PI / 2;
+          g.add(tube);
+
+          // Vertical suspender cables every 2 segments
+          if (i % 2 === 1) {
+            const deckY = getStructureHeight(x0, 16);
+            const cableH = Math.max(0.5, y0 - deckY);
+            const cable = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.04, 0.04, cableH, 6),
+              new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.6 })
+            );
+            cable.position.set(x0, deckY + cableH / 2, 16 + side);
+            g.add(cable);
+          }
+        }
+      }
+
+      // Rainbow bridge night ambient light
+      const rainbowLight = new THREE.PointLight(0x38bdf8, 0, 38);
+      rainbowLight.position.set(50, 9.5, 16);
+      g.add(rainbowLight);
+      nightPointLights.push({ light: rainbowLight, nightIntensity: 3.4, sunsetIntensity: 1.4 });
+
+      // Pavilion on the eastern breakwater island (71, 16)
+      const py = getTerrainHeight(71, 16);
+      const pavFloor = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 0.4, 8), deckMat);
+      pavFloor.position.set(71, py + 0.2, 16);
+      const pavRoof = new THREE.Mesh(
+        new THREE.ConeGeometry(4.8, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.5 })
+      );
+      pavRoof.position.set(71, py + 4.3, 16);
+      pavRoof.castShadow = true;
+      g.add(pavFloor, pavRoof);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 3.3, 8), deckMat);
+        p.position.set(71 + Math.cos(a) * 3.1, py + 1.85, 16 + Math.sin(a) * 3.1);
+        g.add(p);
+      }
+
+      // Shanshui Golden Beach Umbrellas, Surfboards & Palm Trees (around x: 4..26, z: 60..71)
+      const umbrellaColors = [0xef4444, 0x0ea5e9, 0xf59e0b, 0x10b981];
+      const beachSpots = [[6, 65], [13, 68], [20, 65], [25, 62]];
+      beachSpots.forEach(([bx, bz], idx) => {
+        const by = getTerrainHeight(bx, bz);
+        if (by < 0.1) return;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 8), deckMat);
+        pole.position.set(bx, by + 1.4, bz);
+        const canopy = new THREE.Mesh(
+          new THREE.ConeGeometry(2.1, 0.85, 10),
+          new THREE.MeshStandardMaterial({ color: umbrellaColors[idx % 4], roughness: 0.7 })
+        );
+        canopy.position.set(bx, by + 2.75, bz);
+        canopy.castShadow = true;
+        g.add(pole, canopy);
+
+        // Beach lounge chair
+        const chair = new THREE.Mesh(
+          new THREE.BoxGeometry(0.85, 0.22, 1.9),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
+        );
+        chair.position.set(bx + 1.2, by + 0.28, bz + 0.5);
+        chair.rotation.y = 0.4;
+        g.add(chair);
+      });
+
+      // Colorful surfboards planted in the golden sand
+      const boardCols = [0xec4899, 0x06b6d4, 0xfacc15];
+      boardCols.forEach((c, i) => {
+        const bx = 16 + i * 1.1, bz = 62;
+        const sb = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.28, 1.6, 4, 8),
+          new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 })
+        );
+        sb.scale.set(1, 1, 0.25);
+        sb.position.set(bx, getTerrainHeight(bx, bz) + 0.95, bz);
+        sb.rotation.set(0.12, 0.25 * i, -0.15 + i * 0.1);
+        g.add(sb);
+      });
+
+      scene.add(g);
+    }
+
+    // -------------------------------------------------------------------------
+    // LANDMARK 8: 中屯風力發電園區 (Zhongtun Wind Turbines)
+    // -------------------------------------------------------------------------
+    function buildZhongtunWindmills() {
+      const g = new THREE.Group();
+      const whiteMetal = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4, metalness: 0.15 });
+      const hubMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
+
+      const spots = [
+        [20, -78],
+        [29, -84],
+        [37, -89],
+        [24, -93]
+      ];
+      const rotors = [];
+
+      spots.forEach(([wx, wz], idx) => {
+        const wy = getTerrainHeight(wx, wz);
+        const turbine = new THREE.Group();
+
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.95, 22, 16), whiteMetal);
+        tower.position.y = 11;
+        tower.castShadow = true;
+        turbine.add(tower);
+
+        const nacelle = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.35, 3.2), hubMat);
+        nacelle.position.set(0, 22.2, 0.4);
+        turbine.add(nacelle);
+
+        const rotor = new THREE.Group();
+        rotor.position.set(0, 22.2, 2.05);
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.3, 12), whiteMetal);
+        nose.rotation.x = Math.PI / 2;
+        rotor.add(nose);
+
+        for (let b = 0; b < 3; b++) {
+          const bladePivot = new THREE.Group();
+          bladePivot.rotation.z = (b / 3) * Math.PI * 2;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.62, 9.6, 0.16), whiteMetal);
+          blade.position.y = 4.9;
+          blade.rotation.y = 0.15;
+          blade.castShadow = true;
+          bladePivot.add(blade);
+          rotor.add(bladePivot);
+        }
+        rotor.rotation.z = idx * 0.9;
+        turbine.add(rotor);
+        rotors.push({ rotor, speed: 0.72 + idx * 0.08 });
+
+        turbine.position.set(wx, wy - 0.3, wz);
+        turbine.rotation.y = -0.35;
+        g.add(turbine);
+      });
+
+      dynamicAnimators.push((dt) => {
+        for (const r of rotors) r.rotor.rotation.z -= dt * r.speed;
+      });
+
+      scene.add(g);
+    }
+
+    // -------------------------------------------------------------------------
+    // PENGHU FLORA & LIVING AMBIENCE: Cacti, Gaillardia, Palms, Boats, Seagulls
+    // -------------------------------------------------------------------------
+    function buildPenghuNatureAndLife() {
+      const g = new THREE.Group();
+
+      // 1) Palm Trees (Coconut / Coastal Palms)
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7c5434, roughness: 0.9 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.75, side: THREE.DoubleSide });
+
+      function createPalm(x, z, scale = 1) {
+        const y = getTerrainHeight(x, z);
+        if (y < 0.45) return;
+        const palm = new THREE.Group();
+        const segs = 5;
+        let curY = 0, curX = 0;
+        for (let i = 0; i < segs; i++) {
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.2 - i * 0.02, 0.24 - i * 0.02, 1.35, 7), trunkMat);
+          seg.position.set(curX, curY + 0.65, 0);
+          seg.rotation.z = -0.07 * (i + 1);
+          seg.castShadow = true;
+          palm.add(seg);
+          curY += 1.28;
+          curX += 0.1 * (i + 1);
+        }
+        for (let f = 0; f < 6; f++) {
+          const a = (f / 6) * Math.PI * 2;
+          const frond = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.2, 4), leafMat);
+          frond.scale.set(1, 1, 0.22);
+          frond.position.set(curX + Math.cos(a) * 1.25, curY + 0.1, Math.sin(a) * 1.25);
+          frond.rotation.y = -a + Math.PI / 2;
+          frond.rotation.x = 1.15;
+          frond.castShadow = true;
+          palm.add(frond);
+        }
+        palm.position.set(x, y - 0.1, z);
+        palm.scale.setScalar(scale);
+        palm.rotation.y = (x + z) * 0.7;
+        g.add(palm);
+      }
+
+      const palmCoords = [
+        [-8, 22], [11, 20], [18, 27], [25, 33], [28, 21],
+        [4, 58], [16, 58], [26, 54], [-9, 51], [-12, 34],
+        [8, -68], [15, -73], [-8, -68], [67, 13], [74, 19]
+      ];
+      palmCoords.forEach(([px, pz], i) => createPalm(px, pz, 0.85 + (i % 3) * 0.18));
+
+      // 2) Penghu Prickly Pear Cacti (澎湖仙人掌 with red cactus fruit!)
+      const cactusMat = new THREE.MeshStandardMaterial({ color: 0x3b7a47, roughness: 0.82 });
+      const fruitMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45 });
+
+      function createCactus(x, z) {
+        const y = getTerrainHeight(x, z);
+        if (y < 1.3) return;
+        const c = new THREE.Group();
+        const pad1 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), cactusMat);
+        pad1.scale.set(1.0, 1.35, 0.35);
+        pad1.position.y = 0.55;
+        const pad2 = pad1.clone();
+        pad2.position.set(0.36, 1.15, 0);
+        pad2.rotation.z = -0.35;
+        pad2.scale.set(0.8, 1.1, 0.32);
+        const pad3 = pad1.clone();
+        pad3.position.set(-0.34, 1.05, 0.08);
+        pad3.rotation.z = 0.4;
+        pad3.scale.set(0.75, 1.0, 0.3);
+        const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 7), fruitMat);
+        fruit.position.set(0.48, 1.65, 0);
+        c.add(pad1, pad2, pad3, fruit);
+        c.position.set(x, y - 0.05, z);
+        c.rotation.y = x * 1.3;
+        g.add(c);
+      }
+
+      const cactusCoords = [
+        [-28, 52], [-15, 52], [-34, 24], [-38, 30], [34, 46], [40, 38],
+        [-32, -92], [-39, -99], [-50, -94], [-22, -95], [14, -84], [34, -76], [92, 46]
+      ];
+      cactusCoords.forEach(([cx, cz]) => createCactus(cx, cz));
+
+      // 3) Gaillardia Flower Clusters (天人菊 — Penghu's fiery red-yellow county flower)
+      const petalRed = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.7 });
+      const petalYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.7 });
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.85 });
+
+      const flowerPatches = [
+        [7, 17], [-8, 16], [19, 40], [32, 30], [-14, 43], [-24, 51],
+        [20, -74], [26, -80], [32, -85], [-33, -95], [-42, -96], [-8, -73]
+      ];
+      flowerPatches.forEach(([fx, fz]) => {
+        for (let k = 0; k < 6; k++) {
+          const px = fx + Math.cos(k * 1.1) * 1.6;
+          const pz = fz + Math.sin(k * 1.1) * 1.6;
+          const py = getTerrainHeight(px, pz);
+          if (py < 1.0) continue;
+          const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), stemMat);
+          bush.position.set(px, py + 0.14, pz);
+          const bloom = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.08, 0.12, 7), k % 2 === 0 ? petalRed : petalYellow);
+          bloom.position.set(px, py + 0.36, pz);
+          g.add(bush, bloom);
+        }
+      });
+
+      // 4) Traditional Penghu Fishing Boats (舢舨漁船) gently bobbing on the sea
+      const boats = [];
+      const boatSpots = [
+        { x: -17, z: -26, yaw: 0.4 },
+        { x: 24, z: -22, yaw: -0.6 },
+        { x: 52, z: -4, yaw: 0.9 },
+        { x: -42, z: 62, yaw: 0.2 },
+        { x: 64, z: 68, yaw: -0.8 }
+      ];
+      boatSpots.forEach((bs, idx) => {
+        const boat = new THREE.Group();
+        const hull = new THREE.Mesh(
+          new THREE.BoxGeometry(2.1, 0.95, 5.4),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 })
+        );
+        hull.position.y = 0.25;
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(2.16, 0.3, 5.45),
+          new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0x0284c7 : 0xdc2626, roughness: 0.5 })
+        );
+        stripe.position.y = 0.42;
+        const cabin = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 1.35, 1.8),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 })
+        );
+        cabin.position.set(0, 1.25, -0.5);
+        const mast = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.05, 0.07, 2.8, 6),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8 })
+        );
+        mast.position.set(0, 2.3, 1.1);
+        boat.add(hull, stripe, cabin, mast);
+        boat.position.set(bs.x, 0.05, bs.z);
+        boat.rotation.y = bs.yaw;
+        boat.userData.phase = idx * 1.4;
+        g.add(boat);
+        boats.push(boat);
+      });
+
+      // 5) Gliding White Seagulls circling over the strait & bay
+      const gulls = [];
+      const gullMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+      for (let i = 0; i < 12; i++) {
+        const gull = new THREE.Group();
+        const wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.26), gullMat);
+        wingL.position.x = -0.45;
+        wingL.rotation.x = Math.PI / 2;
+        const wingR = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.26), gullMat);
+        wingR.position.x = 0.45;
+        wingR.rotation.x = Math.PI / 2;
+        gull.add(wingL, wingR);
+        gull.userData = {
+          cx: (i % 2 === 0) ? 0 : 48,
+          cz: (i % 2 === 0) ? -32 : 20,
+          radius: 18 + (i % 5) * 9,
+          height: 17 + (i % 4) * 4.5,
+          angle: (i / 12) * Math.PI * 2,
+          speed: 0.26 + (i % 3) * 0.07,
+          wingL,
+          wingR
+        };
+        g.add(gull);
+        gulls.push(gull);
+      }
+
+      dynamicAnimators.push((dt, t) => {
+        for (const b of boats) {
+          b.position.y = Math.sin(t * 1.5 + b.userData.phase) * 0.14;
+          b.rotation.z = Math.sin(t * 1.3 + b.userData.phase) * 0.045;
+          b.rotation.x = Math.cos(t * 1.1 + b.userData.phase) * 0.03;
+        }
+        for (const gl of gulls) {
+          const u = gl.userData;
+          u.angle += dt * u.speed;
+          gl.position.set(
+            u.cx + Math.cos(u.angle) * u.radius,
+            u.height + Math.sin(t * 2 + u.angle) * 0.8,
+            u.cz + Math.sin(u.angle) * u.radius
+          );
+          gl.rotation.y = -u.angle;
+          const flap = Math.sin(t * 7.5 + u.angle * 3) * 0.42;
+          u.wingL.rotation.y = flap;
+          u.wingR.rotation.y = -flap;
+        }
+      });
+
+      // 6) Floating Golden Landmark Beacons (gentle hovering diamonds above each landmark)
+      const beaconMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 0.6,
+        roughness: 0.2
+      });
+      const beacons = [];
+      LANDMARKS.forEach((lm) => {
+        const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 0), beaconMat.clone());
+        marker.position.set(lm.pos.x, lm.pos.y + 4.4, lm.pos.z);
+        marker.userData = { baseY: lm.pos.y + 4.4, id: lm.id };
+        g.add(marker);
+        beacons.push(marker);
+      });
+
+      dynamicAnimators.push((dt, t) => {
+        for (const m of beacons) {
+          m.rotation.y += dt * 1.6;
+          m.position.y = m.userData.baseY + Math.sin(t * 2.4 + m.position.x) * 0.35;
+          if (visitedLandmarks.has(m.userData.id)) {
+            m.material.color.setHex(0x2dd4bf);
+            m.material.emissive.setHex(0x14b8a6);
+          }
+        }
+      });
+
+      scene.add(g);
+    }
+
+    // Build entire world!
+    buildCoastalPlaza();
+    buildPenghuGreatBridge();
+    buildTwinHeartsStoneWeir();
+    buildDaguoyeBasalt();
+    buildErkanVillage();
+    buildYuwengdaoLighthouse();
+    buildMosesSeaAndChiyu();
+    buildRainbowBridgeAndBeach();
+    buildZhongtunWindmills();
+    buildPenghuNatureAndLife();
+
+    // =========================================================================
+    // 9. PLAYER AVATAR + PENGHU RENTAL SCOOTER (可愛小綿羊機車)
+    // =========================================================================
+    const playerGroup = new THREE.Group();
+    scene.add(playerGroup);
+
+    // Stylized traveler character (straw sunhat, floral summer shirt, backpack)
+    const avatarGroup = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf5cba7, roughness: 0.7 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.75 });
+    const shortsMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.85 });
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85 });
+    const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.6 });
+
+    const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.42, 4, 8), shortsMat);
+    legL.position.set(-0.15, 0.35, 0);
+    const legR = legL.clone();
+    legR.position.set(0.15, 0.35, 0);
+
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.44, 6, 10), shirtMat);
+    torso.position.y = 0.96;
+    torso.castShadow = true;
+
+    const backpack = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.42, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.8 })
+    );
+    backpack.position.set(0, 0.98, 0.24);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 12), skinMat);
+    head.position.y = 1.48;
+    head.castShadow = true;
+
+    // Summer straw sunhat
+    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.06, 16), hatMat);
+    hatBrim.position.y = 1.66;
+    const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.2, 14), hatMat);
+    hatTop.position.y = 1.76;
+    const hatRibbon = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.265, 0.05, 14), ribbonMat);
+    hatRibbon.position.y = 1.7;
+
+    avatarGroup.add(legL, legR, torso, backpack, head, hatBrim, hatTop, hatRibbon);
+    playerGroup.add(avatarGroup);
+
+    // Cute mint-green Penghu rental scooter (toggleable with M!)
+    const scooterGroup = new THREE.Group();
+    const scooterBodyMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, roughness: 0.35, metalness: 0.2 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+
+    const deckBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 1.55), scooterBodyMat);
+    deckBase.position.set(0, 0.45, 0);
+    const rearBody = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.45, 0.72), scooterBodyMat);
+    rearBody.position.set(0, 0.68, 0.45);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.16, 0.68), seatMat);
+    seat.position.set(0, 0.96, 0.42);
+    const frontShield = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.85, 0.26), scooterBodyMat);
+    frontShield.position.set(0, 0.82, -0.62);
+    frontShield.rotation.x = 0.2;
+    const handleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.82, 8), tireMat);
+    handleBar.rotation.z = Math.PI / 2;
+    handleBar.position.set(0, 1.24, -0.58);
+    const headLight = new THREE.Mesh(
+      new THREE.SphereGeometry(0.12, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfef08a, emissiveIntensity: 0.9 })
+    );
+    headLight.position.set(0, 1.14, -0.74);
+
+    const wheelF = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 14), tireMat);
+    wheelF.rotation.z = Math.PI / 2;
+    wheelF.position.set(0, 0.28, -0.64);
+    const wheelB = wheelF.clone();
+    wheelB.position.set(0, 0.28, 0.62);
+
+    scooterGroup.add(deckBase, rearBody, seat, frontShield, handleBar, headLight, wheelF, wheelB);
+    scooterGroup.visible = false;
+    playerGroup.add(scooterGroup);
+
+    // Player physics & camera state
+    const player = {
+      pos: new THREE.Vector3(0, getWalkableHeight(0, 24), 24),
+      velY: 0,
+      yaw: 0, // 0 faces North (-Z)
+      camYaw: 0,
+      camPitch: 0.24,
+      camDist: 7.2, // Smoothly scroll down to 0.4 for 1st-person!
+      firstPerson: false,
+      onGround: true,
+      scooterMode: false,
+      walkCycle: 0
+    };
+    playerGroup.position.copy(player.pos);
+
+    // =========================================================================
+    // 10. FIREWORKS SYSTEM (澎湖國際海上花火節!)
+    // =========================================================================
+    const fireworks = [];
+    const fwColors = [0xff4d6d, 0xfbbf24, 0x38bdf8, 0x4ade80, 0xc084fc, 0xfb7185, 0x2dd4bf];
+    const fwSparkTex = createCanvasTexture(64, 64, (ctx, w, h) => {
+      const grad = ctx.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.35, 'rgba(255,255,255,0.85)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    });
+
+    function launchFirework(originX, originZ) {
+      let burstX = originX, burstZ = originZ;
+      if (burstX === undefined || burstZ === undefined) {
+        const distToBridge = Math.hypot(player.pos.x - 48, player.pos.z - 16);
+        if (distToBridge < 52) {
+          // Frame bursts dramatically right behind the glowing Rainbow Bridge over the sea
+          burstX = 72 + (Math.random() - 0.5) * 20;
+          burstZ = 16 + (Math.random() - 0.5) * 26;
+        } else {
+          // Launch bursts right in front of the player's current sky view
+          const ahead = 36 + Math.random() * 14;
+          const side = (Math.random() - 0.5) * 22;
+          burstX = player.pos.x - Math.sin(player.camYaw) * ahead + Math.cos(player.camYaw) * side;
+          burstZ = player.pos.z - Math.cos(player.camYaw) * ahead - Math.sin(player.camYaw) * side;
+        }
+      }
+      const burstY = 14 + Math.random() * 8.5;
+      const color = new THREE.Color(fwColors[Math.floor(Math.random() * fwColors.length)]);
+      const secondary = new THREE.Color(fwColors[Math.floor(Math.random() * fwColors.length)]);
+
+      const count = 135;
+      const positions = new Float32Array(count * 3);
+      const cols = new Float32Array(count * 3);
+      const velocities = [];
+
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = burstX;
+        positions[i * 3 + 1] = burstY;
+        positions[i * 3 + 2] = burstZ;
+
+        // Chrysanthemum double-shell spherical burst
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const speed = (i < 45 ? 5.2 : 9.8) + Math.random() * 4.5;
+        velocities.push(new THREE.Vector3(
+          Math.sin(phi) * Math.cos(theta) * speed,
+          Math.cos(phi) * speed + 1.5,
+          Math.sin(phi) * Math.sin(theta) * speed
+        ));
+        const c = i < 45 ? secondary : color;
+        cols[i * 3] = c.r;
+        cols[i * 3 + 1] = c.g;
+        cols[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      const mat = new THREE.PointsMaterial({
+        size: 2.35,
+        map: fwSparkTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 1,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const points = new THREE.Points(geo, mat);
+      scene.add(points);
+
+      const flash = new THREE.PointLight(color.getHex(), 5.5, 65);
+      flash.position.set(burstX, burstY, burstZ);
+      scene.add(flash);
+
+      fireworks.push({ points, velocities, flash, age: 0, maxAge: 2.6 });
+      playFireworkSound();
+    }
+
+    function launchFireworkShow(count = 5) {
+      for (let i = 0; i < count; i++) {
+        setTimeout(() => launchFirework(), i * 380);
+      }
+    }
+
+    function updateFireworks(dt) {
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const fw = fireworks[i];
+        fw.age += dt;
+        const progress = fw.age / fw.maxAge;
+        if (progress >= 1) {
+          scene.remove(fw.points);
+          scene.remove(fw.flash);
+          fw.points.geometry.dispose();
+          fw.points.material.dispose();
+          fireworks.splice(i, 1);
+          continue;
+        }
+        const pos = fw.points.geometry.attributes.position;
+        for (let p = 0; p < fw.velocities.length; p++) {
+          const v = fw.velocities[p];
+          v.y -= 5.8 * dt;
+          v.multiplyScalar(0.985);
+          pos.setXYZ(
+            p,
+            pos.getX(p) + v.x * dt,
+            pos.getY(p) + v.y * dt,
+            pos.getZ(p) + v.z * dt
+          );
+        }
+        pos.needsUpdate = true;
+        fw.points.material.opacity = Math.max(0, 1 - Math.pow(progress, 1.5));
+        fw.flash.intensity = Math.max(0, 4.5 * (1 - progress * 2.5));
+      }
+    }
+
+    // =========================================================================
+    // 11. PROCEDURAL WEB AUDIO (GENTLE OCEAN WAVES, CHIMES & FIREWORKS)
+    // =========================================================================
+    let audioCtx = null;
+    let audioEnabled = false;
+    let oceanGain = null;
+
+    function initAudio() {
+      if (audioCtx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+
+      // Synthesized gentle ocean surf noise
+      const bufferSize = audioCtx.sampleRate * 3;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.02 * white) / 1.02;
+        lastOut = data[i];
+        data[i] *= 2.4;
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      noise.loop = true;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 340;
+
+      // Slow wave swell LFO
+      const lfo = audioCtx.createOscillator();
+      lfo.frequency.value = 0.14;
+      const lfoGain = audioCtx.createGain();
+      lfoGain.gain.value = 140;
+      lfo.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+      lfo.start();
+
+      oceanGain = audioCtx.createGain();
+      oceanGain.gain.value = 0.0;
+      noise.connect(filter);
+      filter.connect(oceanGain);
+      oceanGain.connect(audioCtx.destination);
+      noise.start();
+    }
+
+    function toggleAudio() {
+      initAudio();
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      audioEnabled = !audioEnabled;
+      oceanGain.gain.setTargetAtTime(audioEnabled ? 0.08 : 0.0, audioCtx.currentTime, 0.35);
+      const btn = document.getElementById('btn-audio');
+      btn.textContent = audioEnabled ? '🔊 音效' : '🔇 音效';
+      btn.classList.toggle('active', audioEnabled);
+    }
+
+    function playChime() {
+      if (!audioEnabled || !audioCtx) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        const start = audioCtx.currentTime + i * 0.08;
+        g.gain.setValueAtTime(0.001, start);
+        g.gain.exponentialRampToValueAtTime(0.07, start + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.5);
+      });
+    }
+
+    function playFireworkSound() {
+      if (!audioEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.35);
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.45);
+    }
+
+    // =========================================================================
+    // 12. TIME OF DAY PRESETS (晴朗正午 / 黃金夕陽 / 花火之夜)
+    // =========================================================================
+    let currentTimePreset = 'noon';
+    let autoNightFireworksTimer = 0;
+
+    const TIME_PRESETS = {
+      noon: {
+        top: 0x0b6fb5, horizon: 0xbce8f7, bottom: 0x165e7a,
+        fog: 0xa7d8f0, fogDensity: 0.0022,
+        sunPos: [85, 110, 65], sunColor: 0xfff6dc, sunInt: 1.95,
+        hemiSky: 0xdff5ff, hemiGnd: 0x457350, hemiInt: 0.88,
+        waterDeep: 0x074b73, waterShallow: 0x1bc4ba, waterSky: 0x9bd7f2,
+        starOp: 0.0, glowBoost: 0.35, beaconOp: 0.07, exposure: 1.08
+      },
+      sunset: {
+        top: 0x2a2559, horizon: 0xfb923c, bottom: 0x3b1f3b,
+        fog: 0xe6956c, fogDensity: 0.0027,
+        sunPos: [-120, 26, -35], sunColor: 0xffa44f, sunInt: 2.15,
+        hemiSky: 0xffb380, hemiGnd: 0x3a2d40, hemiInt: 0.72,
+        waterDeep: 0x1a284d, waterShallow: 0x2c8c99, waterSky: 0xfda470,
+        starOp: 0.25, glowBoost: 0.85, beaconOp: 0.22, exposure: 1.02
+      },
+      night: {
+        top: 0x040b18, horizon: 0x0e223d, bottom: 0x030812,
+        fog: 0x08172b, fogDensity: 0.0031,
+        sunPos: [-80, 75, -90], sunColor: 0x93c5fd, sunInt: 0.42,
+        hemiSky: 0x1e3a5f, hemiGnd: 0x0b1624, hemiInt: 0.48,
+        waterDeep: 0x04162b, waterShallow: 0x0c4a6e, waterSky: 0x173252,
+        starOp: 0.92, glowBoost: 1.75, beaconOp: 0.34, exposure: 1.15
+      }
+    };
+
+    function setTimeOfDay(presetKey) {
+      currentTimePreset = presetKey;
+      const p = TIME_PRESETS[presetKey];
+      skyUniforms.topColor.value.setHex(p.top);
+      skyUniforms.horizonColor.value.setHex(p.horizon);
+      skyUniforms.bottomColor.value.setHex(p.bottom);
+      skyUniforms.sunDir.value.set(...p.sunPos).normalize();
+      skyUniforms.sunColor.value.setHex(p.sunColor);
+
+      scene.fog.color.setHex(p.fog);
+      scene.fog.density = p.fogDensity;
+
+      sunLight.position.set(...p.sunPos);
+      sunLight.color.setHex(p.sunColor);
+      sunLight.intensity = p.sunInt;
+
+      hemiLight.color.setHex(p.hemiSky);
+      hemiLight.groundColor.setHex(p.hemiGnd);
+      hemiLight.intensity = p.hemiInt;
+
+      waterUniforms.uDeepColor.value.setHex(p.waterDeep);
+      waterUniforms.uShallowColor.value.setHex(p.waterShallow);
+      waterUniforms.uSkyColor.value.setHex(p.waterSky);
+      waterUniforms.uSunDir.value.set(...p.sunPos).normalize();
+      waterUniforms.uSunColor.value.setHex(p.sunColor);
+
+      starMat.opacity = p.starOp;
+      renderer.toneMappingExposure = p.exposure;
+
+      nightGlowMaterials.forEach((m) => {
+        if (m.userData && m.userData.isBeacon) {
+          m.opacity = p.beaconOp;
+        } else if ('emissiveIntensity' in m) {
+          m.emissiveIntensity = p.glowBoost;
+        }
+      });
+      nightPointLights.forEach((entry) => {
+        entry.light.intensity = presetKey === 'night' ? entry.nightIntensity : (presetKey === 'sunset' ? entry.sunsetIntensity : 0);
+      });
+
+      document.querySelectorAll('[data-time]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.time === presetKey);
+      });
+
+      if (presetKey === 'night') {
+        showToast('🌃 歡迎來到澎湖花火之夜！按 F 可隨時施放海上煙火');
+        launchFireworkShow(3);
+      }
+    }
+
+    // =========================================================================
+    // 13. INPUT CONTROLS (WASD, MOUSE DRAG, SCROLL, TELEPORT, SHORTCUTS)
+    // =========================================================================
+    const keys = {};
+    let isDragging = false;
+    let lastMouseX = 0, lastMouseY = 0;
+    let toastTimer = null;
+
+    function showToast(msg, duration = 3200) {
+      const el = document.getElementById('toast-msg');
+      el.textContent = msg;
+      el.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('visible'), duration);
+    }
+
+    function toggleScooter() {
+      player.scooterMode = !player.scooterMode;
+      scooterGroup.visible = player.scooterMode;
+      avatarGroup.position.y = player.scooterMode ? 0.45 : 0;
+      avatarGroup.position.z = player.scooterMode ? 0.28 : 0;
+      const btn = document.getElementById('btn-scooter');
+      btn.classList.toggle('warm-active', player.scooterMode);
+      btn.textContent = player.scooterMode ? '🚶 下車散步' : '🛵 騎機車';
+      document.getElementById('mode-indicator').textContent = player.scooterMode ? '🛵 環島機車模式' : '🚶 散步模式';
+      showToast(player.scooterMode ? '🛵 跨上澎湖小綿羊機車！享受吹著海風環島的速度感' : '🚶 已下車，切換回悠閒漫步模式');
+    }
+
+    function toggleCameraView() {
+      player.firstPerson = !player.firstPerson;
+      player.camDist = player.firstPerson ? 0.2 : 7.4;
+      document.getElementById('btn-view').classList.toggle('active', player.firstPerson);
+      showToast(player.firstPerson ? '👁️ 第一人稱沉浸視角' : '👁️ 第三人稱漫遊視角');
+    }
+
+    function teleportToLandmark(lm) {
+      player.pos.set(lm.spawn.x, getWalkableHeight(lm.spawn.x, lm.spawn.z), lm.spawn.z);
+      player.velY = 0;
+      player.yaw = lm.spawnYaw;
+      player.camYaw = lm.spawnYaw;
+      player.camPitch = lm.spawnPitch ?? 0.22;
+      document.getElementById('guide-drawer').classList.remove('open');
+      showToast(`✨ 已傳送至「${lm.name}」！`);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      const k = e.code;
+      keys[k] = true;
+      if (k === 'KeyM') toggleScooter();
+      if (k === 'KeyV') toggleCameraView();
+      if (k === 'KeyF') {
+        launchFireworkShow(4);
+        showToast('🎆 澎湖海上花火節施放中！');
+      }
+      if (k === 'KeyE' && nearestLandmark) {
+        openPostcard(nearestLandmark);
+      }
+      if (k === 'Escape') {
+        document.getElementById('postcard-modal').classList.remove('open');
+        document.getElementById('guide-drawer').classList.remove('open');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    container.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      player.camYaw -= dx * 0.0055;
+      player.camPitch = THREE.MathUtils.clamp(player.camPitch + dy * 0.0045, -0.35, 1.15);
+    });
+
+    container.addEventListener('wheel', (e) => {
+      player.camDist = THREE.MathUtils.clamp(player.camDist + e.deltaY * 0.006, 0.2, 22);
+      player.firstPerson = player.camDist < 1.1;
+      document.getElementById('btn-view').classList.toggle('active', player.firstPerson);
+    }, { passive: true });
+
+    // =========================================================================
+    // 14. UI BINDINGS: GUIDE DRAWER, POSTCARDS, TIDE SLIDER & MINIMAP
+    // =========================================================================
+    let nearestLandmark = null;
+    let lastWaterWarnTime = 0;
+
+    function renderLandmarkList() {
+      const listEl = document.getElementById('landmark-list');
+      listEl.innerHTML = '';
+      LANDMARKS.forEach((lm) => {
+        const isVisited = visitedLandmarks.has(lm.id);
+        const item = document.createElement('div');
+        item.className = 'landmark-item' + (isVisited ? ' visited' : '');
+        item.innerHTML = `
+          <div class="lm-left">
+            <div class="lm-emoji">${lm.emoji}</div>
+            <div>
+              <div class="lm-name">${lm.name} ${isVisited ? '✅' : ''}</div>
+              <div class="lm-sub">${lm.en}</div>
+            </div>
+          </div>
+          <span class="lm-go">前往</span>
+        `;
+        item.addEventListener('click', () => teleportToLandmark(lm));
+        listEl.appendChild(item);
+      });
+      document.getElementById('stamp-count').textContent = `${visitedLandmarks.size} / ${LANDMARKS.length}`;
+    }
+
+    function openPostcard(lm) {
+      const wasNew = !visitedLandmarks.has(lm.id);
+      visitedLandmarks.add(lm.id);
+      renderLandmarkList();
+      if (wasNew) {
+        playChime();
+        if (visitedLandmarks.size === LANDMARKS.length) {
+          showToast('🎉 恭喜集滿澎湖八大景點印章！特別為您施放花火大秀！', 5000);
+          setTimeOfDay('night');
+          launchFireworkShow(10);
+        }
+      }
+      document.getElementById('pc-tag').textContent = wasNew ? '🎉 新獲得澎湖景點印章！' : '✅ 已收集的澎湖明信片';
+      document.getElementById('pc-title').textContent = `${lm.emoji} ${lm.name}`;
+      document.getElementById('pc-en').textContent = lm.en;
+      document.getElementById('pc-desc').textContent = lm.desc;
+      document.getElementById('pc-tip').textContent = lm.tip;
+      document.getElementById('postcard-modal').classList.add('open');
+    }
+
+    // Button listeners
+    document.querySelectorAll('[data-time]').forEach((btn) => {
+      btn.addEventListener('click', () => setTimeOfDay(btn.dataset.time));
+    });
+    document.getElementById('btn-scooter').addEventListener('click', toggleScooter);
+    document.getElementById('btn-fireworks').addEventListener('click', () => {
+      launchFireworkShow(4);
+      showToast('🎆 澎湖海上花火節施放中！');
+    });
+    document.getElementById('btn-view').addEventListener('click', toggleCameraView);
+    document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+
+    document.getElementById('open-guide-btn').addEventListener('click', () => {
+      document.getElementById('guide-drawer').classList.toggle('open');
+    });
+    document.getElementById('close-guide-btn').addEventListener('click', () => {
+      document.getElementById('guide-drawer').classList.remove('open');
+    });
+    document.getElementById('close-postcard-btn').addEventListener('click', () => {
+      document.getElementById('postcard-modal').classList.remove('open');
+    });
+    document.getElementById('pc-ok-btn').addEventListener('click', () => {
+      document.getElementById('postcard-modal').classList.remove('open');
+    });
+    document.getElementById('interact-prompt').addEventListener('click', () => {
+      if (nearestLandmark) openPostcard(nearestLandmark);
+    });
+
+    // Tide slider
+    const tideSlider = document.getElementById('tide-slider');
+    const tideStatus = document.getElementById('tide-status');
+    tideSlider.addEventListener('input', () => {
+      const val = Number(tideSlider.value) / 100;
+      waterUniforms.uTideLevel.value = val;
+      const open = val < 0.48;
+      tideStatus.textContent = open ? '退潮可通行' : '漲潮已淹沒';
+      tideStatus.className = 'tide-badge ' + (open ? 'open' : 'closed');
+    });
+
+    // Interactive 2D Minimap (pre-render island map once, overlay player + pins each frame)
+    const mmCanvas = document.getElementById('minimap-canvas');
+    const mmCtx = mmCanvas.getContext('2d');
+    const mmSize = 186;
+    const mapMinX = -95, mapMaxX = 120, mapMinZ = -135, mapMaxZ = 100;
+
+    function worldToMap(x, z) {
+      return [
+        ((x - mapMinX) / (mapMaxX - mapMinX)) * mmSize,
+        ((z - mapMinZ) / (mapMaxZ - mapMinZ)) * mmSize
+      ];
+    }
+
+    const mmBaseCanvas = document.createElement('canvas');
+    mmBaseCanvas.width = mmSize;
+    mmBaseCanvas.height = mmSize;
+    const mmBaseCtx = mmBaseCanvas.getContext('2d');
+    (function prerenderMinimap() {
+      const img = mmBaseCtx.createImageData(mmSize, mmSize);
+      for (let py = 0; py < mmSize; py++) {
+        for (let px = 0; px < mmSize; px++) {
+          const wx = mapMinX + (px / mmSize) * (mapMaxX - mapMinX);
+          const wz = mapMinZ + (py / mmSize) * (mapMaxZ - mapMinZ);
+          const h = getWalkableHeight(wx, wz);
+          const sh = getStructureHeight(wx, wz);
+          const idx = (py * mmSize + px) * 4;
+          if (sh > 1.0) {
+            // Bridges in crisp white/gold
+            img.data[idx] = 248; img.data[idx + 1] = 250; img.data[idx + 2] = 252;
+          } else if (h < 0.0) {
+            img.data[idx] = 10; img.data[idx + 1] = 66; img.data[idx + 2] = 102;
+          } else if (h < 1.1) {
+            img.data[idx] = 235; img.data[idx + 1] = 211; img.data[idx + 2] = 152;
+          } else {
+            img.data[idx] = 74; img.data[idx + 1] = 148; img.data[idx + 2] = 94;
+          }
+          img.data[idx + 3] = 255;
+        }
+      }
+      mmBaseCtx.putImageData(img, 0, 0);
+    })();
+
+    function drawMinimap() {
+      mmCtx.drawImage(mmBaseCanvas, 0, 0);
+      // Draw landmark pins
+      LANDMARKS.forEach((lm) => {
+        const [mx, my] = worldToMap(lm.pos.x, lm.pos.z);
+        mmCtx.beginPath();
+        mmCtx.arc(mx, my, 4.2, 0, Math.PI * 2);
+        mmCtx.fillStyle = visitedLandmarks.has(lm.id) ? '#2dd4bf' : '#fbbf24';
+        mmCtx.fill();
+        mmCtx.lineWidth = 1.4;
+        mmCtx.strokeStyle = '#082032';
+        mmCtx.stroke();
+      });
+
+      // Draw player arrow
+      const [px, py] = worldToMap(player.pos.x, player.pos.z);
+      mmCtx.save();
+      mmCtx.translate(px, py);
+      mmCtx.rotate(-player.camYaw);
+      mmCtx.beginPath();
+      mmCtx.moveTo(0, -7);
+      mmCtx.lineTo(5, 5);
+      mmCtx.lineTo(0, 2.5);
+      mmCtx.lineTo(-5, 5);
+      mmCtx.closePath();
+      mmCtx.fillStyle = '#ffffff';
+      mmCtx.fill();
+      mmCtx.strokeStyle = '#0284c7';
+      mmCtx.lineWidth = 1.5;
+      mmCtx.stroke();
+      mmCtx.restore();
+    }
+
+    // Click minimap to teleport near clicked landmark or dry land
+    mmCanvas.addEventListener('click', (e) => {
+      const rect = mmCanvas.getBoundingClientRect();
+      const mx = ((e.clientX - rect.left) / rect.width) * mmSize;
+      const my = ((e.clientY - rect.top) / rect.height) * mmSize;
+      // Check if user clicked close to a landmark pin
+      let closest = null, bestD = 14;
+      LANDMARKS.forEach((lm) => {
+        const [lx, ly] = worldToMap(lm.pos.x, lm.pos.z);
+        const d = Math.hypot(lx - mx, ly - my);
+        if (d < bestD) { bestD = d; closest = lm; }
+      });
+      if (closest) {
+        teleportToLandmark(closest);
+        return;
+      }
+      const wx = mapMinX + (mx / mmSize) * (mapMaxX - mapMinX);
+      const wz = mapMinZ + (my / mmSize) * (mapMaxZ - mapMinZ);
+      const wy = getWalkableHeight(wx, wz);
+      if (wy > 0.15) {
+        player.pos.set(wx, wy, wz);
+        player.velY = 0;
+        showToast('🧭 已移動至小地圖指定位置');
+      } else {
+        showToast('🌊 該位置為深海區，請點擊島嶼或黃色景點圖標！');
+      }
+    });
+
+    // =========================================================================
+    // 15. MAIN UPDATE & RENDER LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const forwardVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+    const moveVec = new THREE.Vector3();
+    const camLookTarget = new THREE.Vector3();
+
+    const COMPASS_LABELS = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
+
+    function updatePlayer(dt) {
+      let inputF = 0, inputR = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) inputF += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) inputF -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) inputR += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) inputR -= 1;
+
+      const sprinting = keys['ShiftLeft'] || keys['ShiftRight'];
+      const baseSpeed = player.scooterMode ? 22.0 : 9.6;
+      const speed = sprinting ? baseSpeed * 1.48 : baseSpeed;
+
+      forwardVec.set(-Math.sin(player.camYaw), 0, -Math.cos(player.camYaw));
+      rightVec.set(Math.cos(player.camYaw), 0, -Math.sin(player.camYaw));
+      moveVec.set(0, 0, 0).addScaledVector(forwardVec, inputF).addScaledVector(rightVec, inputR);
+
+      const isMoving = moveVec.lengthSq() > 0.001;
+      if (isMoving) {
+        moveVec.normalize();
+        const targetYaw = Math.atan2(-moveVec.x, -moveVec.z);
+        // Smooth avatar turn
+        let diff = targetYaw - player.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.yaw += diff * Math.min(1, dt * 11);
+
+        const stepX = moveVec.x * speed * dt;
+        const stepZ = moveVec.z * speed * dt;
+
+        // Try X and Z independently so you slide smoothly along coastlines & bridge rails
+        const canWalk = (nx, nz) => {
+          if (Math.abs(nx) > 135 || Math.abs(nz) > 135) return false;
+          const sh = getStructureHeight(nx, nz);
+          if (sh > 0.5) return true;
+          const th = getTerrainHeight(nx, nz);
+          if (isOnMosesCauseway(nx, nz)) {
+            if (waterUniforms.uTideLevel.value >= 0.48) {
+              const now = performance.now();
+              if (now - lastWaterWarnTime > 3200) {
+                lastWaterWarnTime = now;
+                showToast('🌊 目前為漲潮，摩西分海步道被海水淹沒！把右上潮汐往左拉即可退潮通行');
+              }
+              return false;
+            }
+            return th > -0.15;
+          }
+          return th >= 0.08;
+        };
+
+        if (canWalk(player.pos.x + stepX, player.pos.z)) player.pos.x += stepX;
+        if (canWalk(player.pos.x, player.pos.z + stepZ)) player.pos.z += stepZ;
+
+        // Animate walking legs / scooter wheels
+        player.walkCycle += dt * (player.scooterMode ? 18 : (sprinting ? 14 : 9.5));
+        if (!player.scooterMode) {
+          legL.rotation.x = Math.sin(player.walkCycle) * 0.55;
+          legR.rotation.x = -Math.sin(player.walkCycle) * 0.55;
+          avatarGroup.position.y = Math.abs(Math.sin(player.walkCycle)) * 0.08;
+        } else {
+          legL.rotation.x = -0.7;
+          legR.rotation.x = -0.7;
+          wheelF.rotation.x -= dt * 16;
+          wheelB.rotation.x -= dt * 16;
+        }
+      } else {
+        legL.rotation.x *= 0.85;
+        legR.rotation.x *= 0.85;
+      }
+
+      // Jump & Gravity
+      if (keys['Space'] && player.onGround) {
+        player.velY = player.scooterMode ? 7.2 : 8.2;
+        player.onGround = false;
+      }
+      player.velY -= 22.0 * dt;
+      player.pos.y += player.velY * dt;
+
+      const groundY = getWalkableHeight(player.pos.x, player.pos.z);
+      if (player.pos.y <= groundY) {
+        player.pos.y = groundY;
+        player.velY = 0;
+        player.onGround = true;
+      }
+
+      // Update player mesh
+      playerGroup.position.copy(player.pos);
+      playerGroup.rotation.y = player.yaw;
+      playerGroup.visible = !player.firstPerson;
+
+      // Update smooth camera
+      const eyeHeight = player.firstPerson ? 1.72 : 1.95;
+      if (player.firstPerson) {
+        camera.position.set(player.pos.x, player.pos.y + eyeHeight, player.pos.z);
+        camLookTarget.set(
+          player.pos.x - Math.sin(player.camYaw) * Math.cos(player.camPitch) * 10,
+          player.pos.y + eyeHeight - Math.sin(player.camPitch) * 10,
+          player.pos.z - Math.cos(player.camYaw) * Math.cos(player.camPitch) * 10
+        );
+        camera.lookAt(camLookTarget);
+      } else {
+        const horiz = Math.cos(player.camPitch) * player.camDist;
+        const vert = Math.sin(player.camPitch) * player.camDist;
+        const desiredX = player.pos.x + Math.sin(player.camYaw) * horiz;
+        const desiredZ = player.pos.z + Math.cos(player.camYaw) * horiz;
+        const terrainCamY = getWalkableHeight(desiredX, desiredZ) + 0.85;
+        const desiredY = Math.max(terrainCamY, player.pos.y + eyeHeight + vert);
+
+        camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, dt * 12));
+        camLookTarget.set(player.pos.x, player.pos.y + 1.55, player.pos.z);
+        camera.lookAt(camLookTarget);
+      }
+
+      // Update Compass Direction
+      const deg = ((-player.camYaw * 180) / Math.PI % 360 + 360) % 360;
+      document.getElementById('compass-dir').textContent = COMPASS_LABELS[Math.round(deg / 45) % 8];
+    }
+
+    function updateProximityHUD() {
+      let closest = null, bestDist = Infinity;
+      for (const lm of LANDMARKS) {
+        const d = Math.hypot(player.pos.x - lm.pos.x, player.pos.z - lm.pos.z);
+        if (d < bestDist) { bestDist = d; closest = lm; }
+      }
+
+      const zoneEl = document.getElementById('current-zone');
+      const promptEl = document.getElementById('interact-prompt');
+      if (closest && bestDist <= closest.radius) {
+        nearestLandmark = closest;
+        zoneEl.textContent = `${closest.emoji} ${closest.name}`;
+        document.getElementById('interact-label').textContent =
+          visitedLandmarks.has(closest.id)
+            ? `查看導覽：${closest.name}`
+            : `收集印章 & 探索：${closest.name}`;
+        promptEl.classList.add('visible');
+      } else {
+        nearestLandmark = null;
+        promptEl.classList.remove('visible');
+        if (player.pos.z < -58) zoneEl.textContent = '🏝️ 白沙・西嶼島';
+        else if (player.pos.x > 80) zoneEl.textContent = '🏝️ 赤嶼';
+        else if (player.pos.z > 58 && player.pos.x > 0) zoneEl.textContent = '🏖️ 山水黃金沙灘';
+        else zoneEl.textContent = '🏝️ 澎湖本島海岸';
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      waterUniforms.uTime.value = elapsed;
+
+      // Drift clouds slowly across Penghu sky
+      for (const c of cloudsGroup.children) {
+        c.position.x += c.userData.speed * dt;
+        if (c.position.x > 230) c.position.x = -230;
+      }
+
+      for (const fn of dynamicAnimators) fn(dt, elapsed);
+
+      // Gentle occasional auto-fireworks in Night mode
+      if (currentTimePreset === 'night') {
+        autoNightFireworksTimer += dt;
+        if (autoNightFireworksTimer > 4.2) {
+          autoNightFireworksTimer = 0;
+          launchFirework();
+        }
+      }
+
+      updateFireworks(dt);
+      updatePlayer(dt);
+      updateProximityHUD();
+      drawMinimap();
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Ready!
+    renderLandmarkList();
+    setTimeOfDay('noon');
+    animate();
+
+    const startBtn = document.getElementById('start-btn');
+    const loadingStatus = document.getElementById('loading-status');
+    startBtn.disabled = false;
+    startBtn.textContent = '踏上澎湖群島 →';
+    loadingStatus.textContent = '已載入 8 大澎湖地標 · 支援步行、環島機車、潮汐分海與海上花火';
+
+    startBtn.addEventListener('click', () => {
+      document.getElementById('loading-screen').classList.add('hidden');
+      showToast('🏝️ 歡迎來到澎湖！拖曳滑鼠轉視角，WASD 漫遊，或按 M 騎機車環島！', 4500);
+    });
+  </script>
+</body>
+</html>
